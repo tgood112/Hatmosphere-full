@@ -23,7 +23,7 @@ code{background:var(--code);padding:1px 5px}
 pre{background:var(--code);border:1px solid var(--line);padding:12px 14px;overflow:auto;margin:0 0 14px;line-height:1.45}
 .crumbs{font-size:.95rem;margin:0 0 20px}.crumbs a{margin-right:18px}
 .lead{font-size:1.1rem}
-.status{border:2px solid var(--fg);padding:14px 16px;margin:20px 0 0}
+.status{border:2px solid var(--fg);padding:14px 16px;margin:20px 0 0}.status:empty{display:none}.how{border:2px solid var(--fg);padding:14px 18px;margin:22px 0 0}.how h2{border:0;margin:0 0 6px;padding:0;font-size:1.15rem}.how ol{margin:8px 0 0;padding-left:22px}.how li{margin:6px 0}.how .m{margin:10px 0 0}
 .status b{font-size:1.1rem}.ok{color:var(--ok)}.bad{color:var(--bad)}
 .status ul{margin:10px 0 0;padding-left:20px}.status li{margin:3px 0}
 table{border-collapse:collapse;width:100%;font-size:.93rem}
@@ -45,24 +45,79 @@ details{margin:0 0 14px}summary{cursor:pointer;color:var(--accent);margin-bottom
 svg{width:100%;height:auto;display:block}svg text{font-size:11px;fill:var(--muted)}
 svg .ttl{font-weight:700;fill:var(--fg);font-size:12.5px}svg .ax{stroke:var(--line)}svg .band{fill:var(--band)}
 svg .raw{fill:none;stroke:var(--raw);stroke-width:1.3}svg .cor{fill:none;stroke:var(--cor);stroke-width:1.7}
-.files li{margin:4px 0}
+.files li{margin:4px 0}.panel{border:2px solid var(--fg);padding:16px 18px;margin:22px 0}.panel h2{border:0;margin:0 0 10px;padding:0;font-size:1.2rem}.panel h3{margin:16px 0 6px}.rawline{background:var(--code);border:1px solid var(--line);padding:8px 10px;margin:0;overflow-x:auto;white-space:nowrap}details.more{border-top:1px solid var(--line);padding:10px 0 2px;margin:0}details.more>summary{font-weight:700;color:var(--fg);margin-bottom:10px}#rand{font-weight:700}
 </style></head><body>
 <nav id="back-bar" aria-label="Back to contents"><a href="../../contents/">&larr; Contents</a><span>HATMOSPHERE</span></nav><div id="back-bar-spacer"></div>
 <main>
 <p class="crumbs"><a href="../">&larr; Code</a><a href="https://github.com/tgood112/Hatmosphere-full/tree/main/code/demo">Demo files on GitHub</a></p>
 
 <h1>Correction demo</h1>
-<p class="lead">The hat's raw sensor readings need correcting before they mean much. This page runs that correction on one real walk, Mvan in Yaoundé, in your browser, and gives you four ways to check that it really does what it says.</p>
+<p class="lead">The hat's particle sensor reads too high in humid air. This page applies the project's correction to real readings from one walk, in your browser. Pick a reading, then change a number and watch the answer change.</p>
 <noscript><p class="bad"><b>This page needs JavaScript to run the calculation.</b> The Python version in <a href="demo.py">demo.py</a> does the same thing without it.</p></noscript>
+<div class="status" id="status"><b>Loading the Mvan walk&hellip;</b></div>
 
-<div class="status" id="status"><b>Running the corrections on the Mvan walk&hellip;</b></div>
+<div class="panel">
+<h2>1. Take a real reading</h2>
+<p style="margin:0 0 10px"><button id="rand" type="button">Pick a random reading from the walk</button> &nbsp;or reading number <input type="number" id="rn" min="1" value="400"> <button id="load" type="button">Load</button> <span class="m" id="rnrange"></span></p>
+<p class="mono rawline" id="rawline"></p>
+<p style="margin:10px 0 6px"><label>Raw PM2.5 (&micro;g/m&sup3;) <input type="number" id="in_raw" step="any"></label>
+<label>Humidity (%) <input type="number" id="in_rh" step="any"></label> <span class="m">Both come from the file. Change either one.</span></p>
+<div class="calc" id="calc"></div>
+<h3>The gas readings for the same moment</h3>
+<div class="scroll"><table id="gastable"></table></div>
+<p class="m" style="margin:0">Percent change from the median of the previous 90 readings. The last column is what the published file says.</p>
+</div>
 
-<h2>1. The raw data<small>What the hat logged, before any correction</small></h2>
-<p>These are the first rows of <a href="mvan_raw.csv">mvan_raw.csv</a>, copied straight from the hat's SD card. Nothing on this page edits that file, and you can open it yourself.</p>
+<div class="panel">
+<h2>2. Run it on the whole walk</h2>
+<p style="margin:0 0 10px">The project's map was built from a published file of corrected numbers. This recalculates every reading in the walk from the raw data and sets each value next to the published one.</p>
+<p style="margin:0 0 10px"><button id="runall" type="button">Compare all readings with the published file</button> <span class="m" id="cmpnote"></span></p>
+<div id="cmpwrap" style="display:none">
+<div id="cmpsummary"></div>
+<h3>Sample rows, spread across the walk</h3>
+<div class="scroll"><table id="sample"></table></div>
+<details id="alld"><summary>Show every row</summary><div class="scroll tall"><table id="alltable"></table></div></details>
+<p style="margin:0"><button id="dl" type="button">Download this comparison as a CSV</button></p>
+</div>
+</div>
+
+<h2>What the correction does<small>The same walk, raw against corrected</small></h2>
+<div id="c_pm"></div>
+<p class="m">Grey band: the hat warming up indoors before the walk. <span id="walkline"></span></p>
+
+<h2>More ways to check<small>Each one is independent of the others. Open whichever you trust most.</small></h2>
+
+<details class="more"><summary>Check it in a spreadsheet, without this page</summary>
+<ol>
+<li>Download <a href="mvan_raw.csv" download>mvan_raw.csv</a> and <a href="mvan_published_analysis.csv" download>mvan_published_analysis.csv</a>, and open both in Excel, Numbers, or Google Sheets.</li>
+<li>In the raw file, column R is the raw PM2.5 (<code>pms_pm2_5</code>) and column F is humidity (<code>bme280_rh_pct</code>). Row 2 is reading 1. In an empty column, enter this in row 2 and fill it down:
+<pre>=MAX(0, 0.524*R2 - 0.0862*F2 + 5.75)</pre></li>
+<li>Compare your column with column B of the published file, <code>pm2_5_corrected_ugm3</code>. Row 401 should give 28.10, and row 2 should give 15.18. Every row should agree to two decimals.</li>
+</ol>
+<p class="m">This checks the PM2.5 formula against the published numbers with nothing from this project running. The gas percentages need a rolling median, so the Python is the check for those.</p>
+</details>
+
+<details class="more"><summary>Run the project's own Python and compare</summary>
+<p>You need Python 3.9 or newer and one package:</p>
+<pre>git clone https://github.com/tgood112/Hatmosphere-full.git
+cd Hatmosphere-full/code/demo
+pip install matplotlib
+python3 demo.py</pre>
+<p>Below is what it printed when it was run for this page. The right column is that output, and the middle column is calculated live in your browser.</p>
+<details><summary>Show the full Python output</summary><pre id="pyout"></pre></details>
+<div class="scroll"><table id="pytable"></table></div>
+</details>
+
+<details class="more"><summary>Check these are the real files</summary>
+<p>This page loaded two files from this folder. Their fingerprints (SHA-256) were calculated just now in your browser.</p>
+<div class="scroll"><table id="filetable"></table></div>
+<p class="m" id="filenote"></p>
+<h3>The first rows of the raw file</h3>
 <div class="scroll"><table id="rawtable"></table></div>
 <p class="m" id="rawnote"></p>
+</details>
 
-<h2>2. The two corrections<small>The only calculations this page does</small></h2>
+<details class="more"><summary>The two formulas in words</summary>
 <h3>Fine particles (PM2.5)</h3>
 <p>The particle sensor over-reads in humid air. Each reading is corrected with the EPA and Barkjohn (2021) equation, and negative results are set to 0:</p>
 <pre>corrected PM2.5 = 0.524 &times; raw &minus; 0.0862 &times; humidity + 5.75</pre>
@@ -72,58 +127,29 @@ svg .raw{fill:none;stroke:var(--raw);stroke-width:1.3}svg .cor{fill:none;stroke:
 <pre>baseline = median of the previous 90 readings (15 minutes)
 percent change = (reading &minus; baseline) / baseline &times; 100</pre>
 <p>It runs in two passes. The first finds readings more than 100 percent above their baseline. The second leaves those out, so a spike does not raise its own baseline.</p>
+</details>
 
-<h2>3. Check against the published file<small>Does this page reproduce the numbers behind the project's map?</small></h2>
-<p>The map was built from <a href="mvan_published_analysis.csv">mvan_published_analysis.csv</a>, which the project's Python code (<a href="correct_data.py">correct_data.py</a>) produced. This page compares its own calculation with that file, one value at a time.</p>
-<div id="cmpsummary" class="box"></div>
-<p class="m">This shows that the page reproduces the project's published numbers from the raw data and the formulas in section 2. It does not show that those formulas are the right ones for these sensors, which were never calibrated. The limits are listed in the <a href="../../READBEFOREOPENING.html">Read Before Opening</a> guide.</p>
-<h3>Sample rows, spread across the walk</h3>
-<div class="scroll"><table id="sample"></table></div>
-<details id="alld"><summary>Show every row</summary><div class="scroll tall"><table id="alltable"></table></div></details>
-<p><button id="dl" type="button">Download this comparison as a CSV</button></p>
-
-<h2>4. Check one reading by hand<small>Pick any reading, or type your own numbers</small></h2>
-<div class="box">
-<label>Reading number <input type="number" id="rn" min="1" value="400"></label><button id="load" type="button">Load reading</button>
-<span class="m" id="rnrange"></span><br>
-<label>Raw PM2.5 (&micro;g/m&sup3;) <input type="number" id="in_raw" step="any"></label>
-<label>Humidity (%) <input type="number" id="in_rh" step="any"></label>
-<div class="calc" id="calc"></div>
-</div>
-<div class="box"><b>Gas readings for the same reading number</b>
-<div class="scroll"><table id="gastable"></table></div>
-<p class="m" style="margin:6px 0 0">The baseline is the median of up to 90 earlier readings, after the first-pass spikes are left out. The last column is what the published file says for that reading.</p></div>
-
-<h2>5. Check against the Python<small>Run the project's own code and compare</small></h2>
-<p>The map's numbers came from Python, so run the Python yourself. You need Python 3.9 or newer and one package:</p>
-<pre>git clone https://github.com/tgood112/Hatmosphere-full.git
-cd Hatmosphere-full/code/demo
-pip install matplotlib
-python3 demo.py</pre>
-<p>Here is what it printed when it was run for this page. The right column of the table below is that output, and the middle column is calculated live in your browser.</p>
-<details><summary>Show the full Python output</summary><pre id="pyout"></pre></details>
-<div class="scroll"><table id="pytable"></table></div>
-
-<h2>6. What the correction does<small>The same walk, raw against corrected</small></h2>
-<div id="c_pm"></div>
+<details class="more"><summary>The gas charts</summary>
 <div class="row"><div id="c_no2a"></div><div id="c_no2b"></div></div>
 <div class="row"><div id="c_coa"></div><div id="c_cob"></div></div>
-<p class="m">Grey band: the hat warming up indoors before the walk, left out of the statistics. The dashed line on the percent charts is the baseline, 0.</p>
-<p id="walkline"></p>
+<p class="m">The dashed line on the percent charts is the baseline, 0.</p>
+</details>
 
-<h2>7. Try your own file<small>Optional</small></h2>
-<p>Choose a raw run CSV from the hat, for example one downloaded from the <a href="https://github.com/tgood112/Hatmosphere-full">repository</a>. The file stays in your browser and is never uploaded. There is no published file to compare against, so sections 1, 2, 4, and 6 update and the comparison sections say so.</p>
+<details class="more"><summary>Try your own file</summary>
+<p>Choose a raw run CSV from the hat, for example one downloaded from the <a href="https://github.com/tgood112/Hatmosphere-full">repository</a>. The file stays in your browser and is never uploaded. There is no published file to compare against, so the comparison is unavailable for it.</p>
 <p><input type="file" id="pick" accept=".csv"></p>
+</details>
 
-<h2>8. The code behind this page</h2>
+<details class="more"><summary>The code behind this page</summary>
 <ul class="files">
 <li><a href="correct_data.py">correct_data.py</a>: the correction code for all six walks. This page uses a JavaScript copy of its formulas.</li>
 <li><a href="demo.py">demo.py</a>: the same demonstration as a Python script, which writes <a href="demo_output.png">demo_output.png</a>.</li>
 <li><a href="https://github.com/tgood112/Hatmosphere-full/blob/main/code/demo/index.html">index.html</a>: this page, including all of its JavaScript.</li>
-<li><a href="mvan_raw.csv">mvan_raw.csv</a> and <a href="mvan_published_analysis.csv">mvan_published_analysis.csv</a>: the data used above.</li>
 <li><a href="README_demo.txt">README_demo.txt</a>: how to run the Python version.</li>
 </ul>
-<p class="m">The correction makes readings comparable. It does not make the sensors calibrated, and it does not turn the gas readings into concentrations. All of the project's scripts are on the <a href="../">Code</a> page and in the <a href="https://github.com/tgood112/Hatmosphere-full/tree/main/code">GitHub repository</a>.</p>
+</details>
+
+<p class="m" style="margin-top:22px">This shows that the corrections are calculated as described and match the published numbers. It does not show that the formulas are right for these sensors, which were never calibrated, and it does not turn the gas readings into concentrations. The limits are in the <a href="../../READBEFOREOPENING.html">Read Before Opening</a> guide, and all of the project's scripts are on the <a href="../">Code</a> page.</p>
 </main>
 <script>
 (function(){
@@ -169,7 +195,7 @@ function run(rows,name,published){
  S={rows:R,pub:published&&published.length===R.length?published:null,name:name,start:start,cor:cor,gas:gas,raw25:raw25,rh:rh,xs:xs,isMvan:isMvan};
  $('rnrange').textContent='(1 to '+R.length+')';$('rn').max=R.length;
  if(+$('rn').value>R.length||+$('rn').value<1)$('rn').value=Math.min(R.length,Math.max(1,start+100));
- renderRaw();renderCompare();loadReading();renderPy();renderCharts(xs);
+ renderRaw();$('status').innerHTML='';resetCmp();loadReading();renderPy();renderCharts(xs);
  $('walkline').textContent=name+': '+R.length+' readings over '+Math.round(xs[xs.length-1])+' minutes. The outdoor walk starts at reading '+(start+1)+', '+Math.round(xs[start])+' minutes in, and the summaries use only the walk.';
 }
 function renderRaw(){var cols=[['timestamp','Time'],['pms_pm2_5','Raw PM2.5'],['bme280_rh_pct','Humidity %'],['mics_no2_raw','NO2 raw'],['mics_co_raw','CO raw'],['mics_nh3_raw','NH3 raw']],t='<tr><th class="n">#</th>';
@@ -185,7 +211,8 @@ function buildCmp(){var out=[],stats={pm:{n:0,bad:0,max:0},no2:{n:0,bad:0,max:0}
   ['no2','co','nh3'].forEach(function(k){o[k]=S.gas[k].rel[i];o[k+'P']=pubVal(i,'mics_'+k+'_relative_pct');chk(k,o[k],o[k+'P'],GAS_TOL)});
   out.push(o)}
  return {rows:out,stats:stats}}
-function renderCompare(){var box=$('cmpsummary'),st=$('status');
+function resetCmp(){S.cmp=null;$('cmpwrap').style.display='none';$('alltable').innerHTML='';$('runall').disabled=!S.pub;$('cmpnote').textContent=S.pub?'':'There is no published file for your own data, so this is unavailable.'}
+function renderCompare(){var box=$('cmpsummary'),st=$('status');$('cmpwrap').style.display='';
  if(!S.pub){S.cmp=null;box.innerHTML='<span class="m">There is no published file to compare with for this walk, so this check is skipped. The corrections are still calculated live from the file you chose.</span>';$('sample').innerHTML='';$('alltable').innerHTML='';$('alld').style.display='none';$('dl').style.display='none';
   st.innerHTML='<b>Corrections calculated for '+esc(S.name)+'.</b><br><span class="m">There is no published file to compare with for your own data. See sections 1, 2, 4, and 6.</span>';return}
  $('alld').style.display='';$('dl').style.display='';
@@ -194,7 +221,7 @@ function renderCompare(){var box=$('cmpsummary'),st=$('status');
  ['pm','no2','co','nh3'].forEach(function(k){var s=c.stats[k];t+='<tr><td>'+names[k]+(k==='pm'?' corrected':' percent change')+'</td><td class="n">'+s.n+'</td><td class="n">'+(s.n-s.bad)+'</td><td class="n">'+s.max.toFixed(k==='pm'?3:3)+'</td></tr>'});
  t+='<tr><th>All values</th><th class="n">'+tot+'</th><th class="n">'+(tot-bad)+'</th><th></th></tr></table><p class="m" style="margin:8px 0 0">A value matches when it agrees with the published file to its rounding: two decimals for PM2.5 and one for the gas percentages.</p>';
  box.innerHTML=t;
- st.innerHTML=bad===0?'<b class="ok">Verified: all '+tot.toLocaleString()+' corrected values match the published file.</b><ul><li>Every corrected PM2.5 and gas value on the '+S.rows.length+' readings of this walk agrees with the file the project\'s map was built from (section 3).</li><li>You can check any single reading by hand (section 4).</li><li>The summary agrees with the output of the project\'s Python code (section 5).</li></ul>':'<b class="bad">Does not match: '+bad+' of '+tot+' values differ from the published file.</b> See section 3 for which ones.';
+ st.innerHTML=bad===0?'':'<b class="bad">Does not match: '+bad+' of '+tot+' values differ from the published file.</b> See section 3 for which ones.';
  // sample
  var idx=[],cand=[];for(var i=S.start;i<c.rows.length;i++){var o=c.rows[i];if(o.pmP!==null&&o.co!==null&&o.coP!==null)cand.push(i)}
  for(var k=0;k<10&&cand.length;k++)idx.push(cand[Math.floor(k*(cand.length-1)/9)]);
@@ -209,6 +236,7 @@ function download(){if(!S.cmp)return;var h='reading,time,raw_pm25,humidity,pm25_
  var b=new Blob(a,{type:'text/csv'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='hatmosphere_demo_comparison.csv';document.body.appendChild(l);l.click();document.body.removeChild(l);setTimeout(function(){URL.revokeObjectURL(u)},1000)}
 // ---- check one reading ----
 function loadReading(){var n=Math.round(+$('rn').value);if(!S.rows||!(n>=1&&n<=S.rows.length))return;var i=n-1;$('rn').value=n;
+ $('rawline').textContent=S.name+', line '+(n+1)+' (reading '+n+'):  time '+S.rows[i].timestamp.replace('T',' ').slice(11,19)+',  pms_pm2_5 = '+S.rows[i].pms_pm2_5+',  bme280_rh_pct = '+S.rows[i].bme280_rh_pct;
  $('in_raw').value=S.raw25[i]===null?'':S.raw25[i];$('in_rh').value=S.rh[i]===null?'':S.rh[i];S.loaded={i:i,raw:S.raw25[i],rh:S.rh[i]};calc();gasTable(i)}
 function calc(){var raw=$('in_raw').value===''?null:+$('in_raw').value,rh=$('in_rh').value===''?null:+$('in_rh').value,el=$('calc');
  if(raw===null||rh===null){el.innerHTML='<div>Enter a raw PM2.5 and a humidity.</div>';return}
@@ -237,13 +265,19 @@ function renderCharts(xs){var s=S.start,g=S.gas;
  chart('c_no2b','NO2: % change vs rolling 15-minute baseline','% vs baseline',xs,[{v:g.no2.rel,cls:'cor'}],s,{hline:0});
  chart('c_coa','CO: raw sensor counts','ADC counts',xs,[{v:g.co.raw,cls:'raw'}],s,{zero:true});
  chart('c_cob','CO: % change vs rolling 15-minute baseline','% vs baseline',xs,[{v:g.co.rel,cls:'cor'}],s,{hline:0})}
+function renderFiles(){var t='<tr><th>File</th><th class="n">Readings</th><th class="n">Bytes</th><th>SHA-256 fingerprint, calculated just now in your browser</th></tr>';
+ FILES.forEach(function(f){t+='<tr><td><a href="'+f.name+'">'+esc(f.name)+'</a></td><td class="n">'+f.rows+'</td><td class="n">'+f.bytes.toLocaleString()+'</td><td style="word-break:break-all;font-family:var(--mono);font-size:.78rem">'+f.hash+'</td></tr>'});
+ $('filetable').innerHTML=t;
+ $('filenote').innerHTML='To see that these match the repository and not some other copy, open the files on GitHub, <a href="https://github.com/tgood112/Hatmosphere-full/blob/main/code/demo/mvan_raw.csv">mvan_raw.csv</a> and <a href="https://github.com/tgood112/Hatmosphere-full/blob/main/code/demo/mvan_published_analysis.csv">mvan_published_analysis.csv</a>, and use the download button there. Then run <code>shasum -a 256 mvan_raw.csv</code> (Mac or Linux) or <code>certutil -hashfile mvan_raw.csv SHA256</code> (Windows). The fingerprint should be identical to the one in the table.'}
 // ---- wiring ----
 $('pyout').textContent=PYOUT;
-$('load').addEventListener('click',loadReading);$('rn').addEventListener('change',loadReading);
+$('load').addEventListener('click',loadReading);$('runall').addEventListener('click',renderCompare);$('rand').addEventListener('click',function(){if(!S.rows)return;var a=S.start+1,n=a+Math.floor(Math.random()*(S.rows.length-a+1));$('rn').value=n;loadReading()});$('rn').addEventListener('change',loadReading);
 $('in_raw').addEventListener('input',calc);$('in_rh').addEventListener('input',calc);
 $('alld').addEventListener('toggle',function(){if(this.open)fillAll()});$('dl').addEventListener('click',download);
-function get(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u);return r.text()})}
-Promise.all([get(MVAN),get('mvan_published_analysis.csv')]).then(function(a){run(parseCSV(a[0]),MVAN,parseCSV(a[1]))}).catch(function(e){$('status').innerHTML='<b class="bad">Could not load the walk data ('+esc(e.message)+').</b><br>If you opened this file straight from your computer, the browser blocks loading the data files. Open the page from the website instead, or run <code>python3 -m http.server</code> in this folder and visit <code>localhost:8000</code>. You can also use the Python version, <a href="demo.py">demo.py</a>.'});
+var FILES=[];
+function sha(buf){if(!(window.crypto&&crypto.subtle))return Promise.resolve('unavailable in this browser');return crypto.subtle.digest('SHA-256',buf).then(function(h){return Array.prototype.map.call(new Uint8Array(h),function(b){return('0'+b.toString(16)).slice(-2)}).join('')})}
+function get(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u);return r.arrayBuffer()}).then(function(buf){return sha(buf).then(function(h){var t=new TextDecoder('utf-8').decode(buf);FILES.push({name:u,bytes:buf.byteLength,rows:Math.max(0,t.split('\n').filter(function(x){return x.trim()}).length-1),hash:h});return t})})}
+Promise.all([get(MVAN),get('mvan_published_analysis.csv')]).then(function(a){run(parseCSV(a[0]),MVAN,parseCSV(a[1]));renderFiles()}).catch(function(e){$('status').innerHTML='<b class="bad">Could not load the walk data ('+esc(e.message)+').</b><br>If you opened this file straight from your computer, the browser blocks loading the data files. Open the page from the website instead, or run <code>python3 -m http.server</code> in this folder and visit <code>localhost:8000</code>. You can also use the Python version, <a href="demo.py">demo.py</a>.'});
 $('pick').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{var rows=parseCSV(rd.result);if(!rows.length||!('pms_pm2_5' in rows[0]))throw new Error('This does not look like a raw HATMOSPHERE run (no pms_pm2_5 column).');run(rows,f.name,null)}catch(err){$('status').innerHTML='<b class="bad">'+esc(err.message)+'</b>'}};rd.readAsText(f)});
 })();
 </script>
