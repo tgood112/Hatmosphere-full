@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HATMOSPHERE Contents</title>
+<style>
+:root{--bg:#fff;--fg:#111;--muted:#555;--line:#cfcfcf;--link:#0b4f9c}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#111;--fg:#eee;--muted:#aaa;--line:#3a3a3a;--link:#8ab8f0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 Georgia,"Times New Roman",serif}
+main{max-width:680px;margin:0 auto;padding:36px 18px 64px}h1{font:700 1.6rem/1.2 system-ui,-apple-system,sans-serif;margin:0 0 10px}
+p{margin:0 0 18px}.m{color:var(--muted)}
+ul{list-style:none;padding:0;margin:0;border-top:1px solid var(--fg)}
+li{border-bottom:1px solid var(--line)}
+li a{display:block;padding:11px 0;color:var(--fg);text-decoration:none}
+li a:hover b{text-decoration:underline}
+li b{display:block;color:var(--link);font:600 1rem/1.4 system-ui,-apple-system,sans-serif}
+li span{color:var(--muted);font-size:.95rem}
+figure{margin:0 0 24px}figure img{display:block;width:100%;height:auto;border:1px solid var(--line)}figcaption{color:var(--muted);font-size:.88rem;margin-top:6px}
+.repo{margin:34px 0 0;padding:18px 18px 16px;border:2px solid var(--fg)}.repo a{display:block;color:var(--link);font:700 1.35rem/1.3 system-ui,-apple-system,sans-serif;text-decoration:none}.repo a:hover{text-decoration:underline}.repo p{margin:6px 0 0;color:var(--muted);font-size:.95rem}
+</style>
+</head>
+<body>
+<main>
+<h1>HATMOSPHERE</h1>
+<p class="m">A pi device built around and attached to a hat, used to measure air quality while walking in Cameroon and Buffalo. Everything from the project is below.</p>
+<figure><img src="hat-before-after.jpg" width="956" height="546" alt="Two photos of the same camouflage cap with a squirrel patch. On the left it is a plain cap. An arrow points to the right photo, where the cap is covered with wires, boards, a camera and a blue sensor tube."><figcaption>The hat before and after: a plain cap, then the same cap with the sensor package built around it.</figcaption></figure>
+<ul>
+<li><a href="../READBEFOREOPENING.html"><b>Read before opening</b><span>What the data is and how to read the map.</span></a></li>
+<li><a href="../story/hatmosphere-story.pdf"><b>Walkthrough slideshow</b><span>How I planned, built, fixed and used it.</span></a></li>
+<li><a href="../highlights/"><b>Highlights</b><span>Eight events and patterns from the walks. Pick one to open the map at that spot.</span></a></li>
+<li><a href="../"><b>Map</b><span>Every walk, with the corrected readings.</span></a></li>
+<li><a href="../dashboard/"><b>Dashboard</b><span>Charts of the corrected data.</span></a></li>
+<li><a href="../wiring/"><b>Wiring</b><span>The schematic and wiring diagram.</span></a></li>
+<li><a href="../ack/"><b>Acknowledgements, methods and AI usage</b><span>Who helped, how the data was collected and corrected, and what was and was not done with AI.</span></a></li>
+<li><a href="../code/"><b>Code</b><span>The scripts, with a demo you can run in your browser.</span></a></li>
+</ul>
+<div class="repo"><a href="https://github.com/tgood112/Hatmosphere-full">View the code on GitHub &rarr;</a><p>The scripts, demo, and data as plain files in the repository, in the usual GitHub layout.</p></div>
+</main>
+</body>
+</html>

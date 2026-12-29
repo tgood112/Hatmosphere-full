@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HATMOSPHERE Wiring</title>
+<style>
+:root{--bg:#fff;--fg:#111;--muted:#555;--card:#fff;--line:#cfcfcf;--accent:#0b4f9c;--code:#f3f3f3}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#111;--fg:#eee;--muted:#aaa;--card:#111;--line:#3a3a3a;--accent:#8ab8f0;--code:#1b1b1b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 Georgia,"Times New Roman",serif}
+main{max-width:980px;margin:0 auto;padding:32px 16px 64px}
+h1{font-family:system-ui,-apple-system,sans-serif;font-size:1.6rem;font-weight:700;margin:0 0 8px}
+h2{font-family:system-ui,-apple-system,sans-serif;font-size:1.15rem;margin:36px 0 6px;border-top:1px solid var(--fg);padding-top:8px}
+p{margin:0 0 12px}
+.muted{color:var(--muted)}
+figure{margin:12px 0 0;background:var(--card);border:1px solid var(--line);padding:12px}
+img{display:block;max-width:100%;height:auto;background:#fff}
+figcaption{font-size:.9rem;color:var(--muted);margin-top:8px}
+a{color:var(--accent)}
+</style>
+<style id="back-bar-css">
+#back-bar{position:fixed;top:0;left:0;right:0;z-index:2000;height:34px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#f2f2f2;border-bottom:1px solid #cfcfcf;font:600 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif}
+#back-bar a{color:#0b4f9c;text-decoration:none}#back-bar a:hover{text-decoration:underline}
+#back-bar span{color:#555;font-weight:500;font-size:12px;letter-spacing:.06em}
+#back-bar-spacer{height:34px}
+@media (prefers-color-scheme: dark){#back-bar.dk{background:#1a1a1a;border-bottom-color:#3a3a3a}#back-bar.dk a{color:#8ab8f0}#back-bar.dk span{color:#aaa}}
+@media print{#back-bar,#back-bar-spacer{display:none}}
+</style>
+</head>
+<body>
+<nav id="back-bar" class="dk" aria-label="Back to contents"><a href="../contents/">&larr; Contents</a><span>HATMOSPHERE</span></nav><div id="back-bar-spacer"></div>
+<main>
+<h1>HATMOSPHERE wiring</h1>
+<p>This is how everything on the hat is wired. The screen, the CO2 sensor, the temperature and humidity sensor, the UV sensor and the chip that reads the gas sensor all share one I2C connection on a small prototype board, running at 3.3 V. The GPS is on GPIO 4 and 5 and the microphone is on GPIO 18, 19 and 20. The particulate sensor is the only part that runs on 5 V, and it reaches the Pi through a USB-to-serial adapter. The first picture is the formal schematic, made after the build to present the wiring more formally. The second is my original Cirkit layout.</p>
+
+<h2>Formal schematic</h2>
+<p class="muted">Rev A, 2026-10-17. Every connection, pin by pin.</p>
+<figure>
+<a href="schematic.png"><img src="schematic.png" alt="HATMOSPHERE sensor rig wiring schematic, Rev A" loading="lazy"></a>
+<figcaption>All the logic is 3.3 V. The gas sensor is also on 3.3 V as built, so its readings only show change, not exact amounts. The camera and battery are left off this drawing.</figcaption>
+</figure>
+
+<h2>Layout view</h2>
+<p class="muted">The same wiring drawn in Cirkit Designer.</p>
+<figure>
+<a href="cirkit-wiring.png"><img src="cirkit-wiring.png" alt="Cirkit Designer wiring diagram of the HATMOSPHERE rig" loading="lazy"></a>
+<figcaption>This one also shows the battery, the boost board and the power switch.</figcaption>
+</figure>
+</main>
+</body>
+</html>

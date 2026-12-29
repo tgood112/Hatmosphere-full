@@ -1,0 +1,2067 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>HATMOSPHERE Code</title><style>
+:root{--bg:#fff;--fg:#111;--muted:#555;--card:#fff;--line:#cfcfcf;--accent:#0b4f9c;--code:#f3f3f3}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#111;--fg:#eee;--muted:#aaa;--card:#111;--line:#3a3a3a;--accent:#8ab8f0;--code:#1b1b1b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 Georgia,"Times New Roman",serif}
+main{max-width:980px;margin:0 auto;padding:32px 16px 64px}h1{font-family:system-ui,-apple-system,sans-serif;font-size:1.6rem;font-weight:700;margin:0 0 8px}h2{font-size:1.05rem;margin:32px 0 4px;font-family:ui-monospace,monospace;border-top:1px solid var(--fg);padding-top:8px}
+p{margin:0 0 10px}.m{color:var(--muted)}a{color:var(--accent)}
+pre{background:var(--code);border:1px solid var(--line);padding:12px;overflow:auto;max-height:520px;font-size:.82rem;line-height:1.45;margin:8px 0}
+</style><style id="back-bar-css">
+#back-bar{position:fixed;top:0;left:0;right:0;z-index:2000;height:34px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#f2f2f2;border-bottom:1px solid #cfcfcf;font:600 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif}
+#back-bar a{color:#0b4f9c;text-decoration:none}#back-bar a:hover{text-decoration:underline}
+#back-bar span{color:#555;font-weight:500;font-size:12px;letter-spacing:.06em}
+#back-bar-spacer{height:34px}
+@media (prefers-color-scheme: dark){#back-bar.dk{background:#1a1a1a;border-bottom-color:#3a3a3a}#back-bar.dk a{color:#8ab8f0}#back-bar.dk span{color:#aaa}}
+@media print{#back-bar,#back-bar-spacer{display:none}}
+</style>
+</head><body>
+<nav id="back-bar" class="dk" aria-label="Back to contents"><a href="../contents/">&larr; Contents</a><span>HATMOSPHERE</span></nav><div id="back-bar-spacer"></div><main><h1>HATMOSPHERE code</h1><p>The same code as plain files, in GitHub's usual layout: <a href="https://github.com/tgood112/Hatmosphere-full/tree/main/code">github.com/tgood112/Hatmosphere-full</a>.</p><p>These are the script that runs on the Pi and logs the sensors, and the scripts that clean up the readings, sort the raw files and place the readings where the GPS failed, from the points I gave it. Claude Code wrote all of the code, and I directed it.</p>
+<h2>Try it</h2>
+<p><a href="demo/"><b>Run the correction demo in your browser</b></a>. It loads the raw Mvan walk, applies the corrections and draws raw against corrected, with nothing to install. It checks itself against the analysis file the map was built from. You can also drop in your own raw run CSV.</p>
+<p class="m">To run the Python itself: download the <code>demo</code> folder (it includes the raw Mvan walk and the real <code>correct_data.py</code>), then run <code>pip install matplotlib</code> and <code>python3 demo.py</code>. Details are in <a href="demo/README_demo.txt">README_demo.txt</a>.</p><h2>pi/hat_logger.py</h2><p class=m>The logging script that runs on the Pi Zero 2 W. It reads every sensor every 10 seconds, writes one row to a CSV file, takes a photo every 60 seconds and shows a health panel on the OLED screen so I could see that data was flowing while I walked. <a href='pi/hat_logger.py'>raw file</a></p><pre>#!/usr/bin/env python3
+&quot;&quot;&quot;
+hat_logger.py — Hatmosphere air-quality hat, continuous sensor logger.
+
+Reads every sensor every 10 s, writes one CSV row per cycle, takes a JPEG
+every 60 s, and drives the OLED as a system-health panel (not a readings
+display — the goal is to confirm data is flowing while walking).
+
+Hardware: Pi Zero 2 W, Raspberry Pi OS Trixie, ~/hat-env venv.
+Usage:
+    source ~/hat-env/bin/activate
+    python3 /home/tgood112/hat_logger.py
+&quot;&quot;&quot;
+
+import csv
+import logging
+import math
+import os
+import signal
+import struct
+import subprocess
+import sys
+import time
+import wave
+from datetime import datetime
+from pathlib import Path
+
+import board
+import busio
+import numpy as np
+import pynmea2
+import serial
+
+import adafruit_ssd1306
+import adafruit_ltr390
+import adafruit_scd4x
+from adafruit_ads1x15.ads1115 import ADS1115
+from adafruit_ads1x15.analog_in import AnalogIn
+from adafruit_bme280 import basic as _bme_mod
+from PIL import Image, ImageDraw, ImageFont
+from picamera2 import Picamera2
+
+
+# ── Timing ────────────────────────────────────────────────────────────────────
+SENSOR_INTERVAL = 10   # seconds between CSV rows
+PHOTO_INTERVAL  = 60   # seconds between photos (must be a multiple of SENSOR_INTERVAL)
+
+# ── Warm-up thresholds ────────────────────────────────────────────────────────
+SCD41_WARMUP_S      = 300   # 5 min until CO2 readings are trustworthy
+MICS_BASELINE_END_S = 30    # capture clean-air baseline for the first 30 s
+
+# ── I²C addresses (confirmed via i2cdetect -y 1) ──────────────────────────────
+I2C_SCD41  = 0x62
+I2C_BME280 = 0x76   # GY-BME280 purple board default; falls back to 0x77
+I2C_LTR390 = 0x53
+I2C_ADS    = 0x48   # ADS1115 with ADDR→GND
+I2C_OLED   = 0x3C   # SSD1306 128×64; verify with i2cdetect
+
+# ── Serial ports ──────────────────────────────────────────────────────────────
+# GPS: hardware UART freed by disabling BT (disable-bt + enable_uart=1 in config.txt)
+#      /dev/ttyAMA0 and /dev/ttyS0 do NOT exist on this build — always use serial0
+GPS_PORT = &#x27;/dev/serial0&#x27;
+GPS_BAUD = 9600
+
+# PMS5003: CP2102 USB-serial adapter, read-only (TX→RXD only, never reverse)
+PMS_PORT = &#x27;/dev/ttyUSB0&#x27;
+PMS_BAUD = 9600
+
+# ── Microphone: ICS-43434 via I²S, ALSA card 1 ───────────────────────────────
+# Confirmed at bring-up: card 1 = sndrpigooglevoi (googlevoicehat-soundcard overlay)
+MIC_DEVICE   = &#x27;plughw:1&#x27;
+MIC_FORMAT   = &#x27;S32_LE&#x27;    # 32-bit signed little-endian (ICS-43434 native width)
+MIC_RATE     = 48000
+MIC_CHANNELS = 2
+MIC_DURATION = 1            # seconds to capture per cycle
+MIC_TMPFILE  = &#x27;/tmp/hat_mic.wav&#x27;
+
+# ── ADS1115 channel mapping (MICS-6814) ──────────────────────────────────────
+# A0=NO₂, A1=CO, A2=NH₃ — verify against your silkscreen wiring before trusting
+MICS_GAIN = 1               # ±4.096 V range; MICS powered at 3.3 V (relative data)
+
+# ── Output paths (absolute — required for headless/boot operation) ────────────
+DATA_DIR     = Path(&#x27;/home/tgood112/hat_data&#x27;)
+PHOTO_DIR    = DATA_DIR / &#x27;photos&#x27;
+BASELINE_CSV = DATA_DIR / &#x27;mics_baseline.csv&#x27;
+
+# ── CSV column order — must match spec §7.9 exactly ───────────────────────────
+CSV_COLUMNS = [
+    &#x27;timestamp&#x27;,
+    &#x27;scd41_co2_ppm&#x27;, &#x27;scd41_temp_c&#x27;, &#x27;scd41_rh_pct&#x27;,
+    &#x27;bme280_temp_c&#x27;, &#x27;bme280_rh_pct&#x27;, &#x27;bme280_pressure_hpa&#x27;,
+    &#x27;ltr390_uv_raw&#x27;, &#x27;ltr390_uvi&#x27;, &#x27;ltr390_light_lux&#x27;,
+    &#x27;mics_no2_volt&#x27;, &#x27;mics_no2_raw&#x27;, &#x27;mics_co_volt&#x27;, &#x27;mics_co_raw&#x27;,
+    &#x27;mics_nh3_volt&#x27;, &#x27;mics_nh3_raw&#x27;,
+    &#x27;pms_pm1_0&#x27;, &#x27;pms_pm2_5&#x27;, &#x27;pms_pm10&#x27;,
+    &#x27;gps_fix&#x27;, &#x27;gps_lat&#x27;, &#x27;gps_lon&#x27;, &#x27;gps_alt_m&#x27;, &#x27;gps_sats&#x27;,
+    &#x27;mic_rms&#x27;, &#x27;mic_dbfs&#x27;,
+    &#x27;photo_file&#x27;, &#x27;warmed_up&#x27;,
+    &#x27;health_scd41&#x27;, &#x27;health_bme280&#x27;, &#x27;health_ltr390&#x27;, &#x27;health_ads1115&#x27;,
+    &#x27;health_pms5003&#x27;, &#x27;health_gps&#x27;, &#x27;health_mic&#x27;,
+]
+
+# ── LTR390 mode constants (module-level in adafruit_ltr390; fall back to raw ints) ──
+_LTR_ALS = getattr(adafruit_ltr390, &#x27;ALS&#x27;, getattr(adafruit_ltr390, &#x27;MODE_ALS&#x27;, 0))
+_LTR_UVS = getattr(adafruit_ltr390, &#x27;UVS&#x27;, getattr(adafruit_ltr390, &#x27;MODE_UVS&#x27;, 1))
+
+logging.basicConfig(
+    level=logging.INFO,
+    format=&#x27;%(asctime)s %(levelname)s %(message)s&#x27;,
+    datefmt=&#x27;%Y-%m-%d %H:%M:%S&#x27;,   # full date so service.log is readable across days
+)
+log = logging.getLogger(__name__)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Utility
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _try(label, fn):
+    &quot;&quot;&quot;Call fn(); log success or failure. Returns result or None.&quot;&quot;&quot;
+    try:
+        v = fn()
+        log.info(&#x27;%s: OK&#x27;, label)
+        return v
+    except Exception as exc:
+        log.error(&#x27;%s: FAILED — %s&#x27;, label, exc)
+        return None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Hardware initialisation
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _init_scd41(i2c):
+    s = adafruit_scd4x.SCD4X(i2c)
+    # Stop any in-progress measurement (handles script restart cleanly)
+    s.stop_periodic_measurement()
+    s.start_periodic_measurement()   # produces one reading every ~5 s
+    return s
+
+
+def _init_bme280(i2c):
+    # GY-BME280 purple boards default to 0x76 but can be 0x77; try both
+    for addr in (I2C_BME280, 0x77):
+        try:
+            return _bme_mod.Adafruit_BME280_I2C(i2c, address=addr)
+        except Exception:
+            pass
+    raise RuntimeError(&#x27;BME280 not found at 0x76 or 0x77&#x27;)
+
+
+def _init_ltr390(i2c):
+    return adafruit_ltr390.LTR390(i2c)
+
+
+def _init_ads(i2c):
+    ads = ADS1115(i2c, address=I2C_ADS)
+    ads.gain = MICS_GAIN   # set after construction; P0-P3 live on the class, not the module
+    # MICS-6814: NO₂→A0, CO→A1, NH₃→A2 (A3 unused)
+    return AnalogIn(ads, 0), AnalogIn(ads, 1), AnalogIn(ads, 2)  # A0=NO₂, A1=CO, A2=NH₃
+
+
+def _init_oled(i2c):
+    oled = adafruit_ssd1306.SSD1306_I2C(128, 64, i2c, addr=I2C_OLED)
+    oled.fill(0)
+    oled.show()
+    return oled
+
+
+def _init_pms():
+    # exclusive=True: if another process (e.g. a leftover `cat`) holds the port,
+    # this raises immediately rather than silently sharing and corrupting reads.
+    ser = serial.Serial(PMS_PORT, PMS_BAUD, timeout=2.0, exclusive=True)
+    ser.reset_input_buffer()
+    return ser
+
+
+def _init_camera():
+    cam = Picamera2()
+    # OV5647 (Zero Spy Camera) — modest resolution to keep file sizes manageable
+    cam.configure(cam.create_still_configuration(main={&#x27;size&#x27;: (1296, 972)}))
+    cam.start()
+    time.sleep(2.0)   # let auto-exposure settle before first capture
+    return cam
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Sensor reads
+# ─────────────────────────────────────────────────────────────────────────────
+
+def read_scd41(scd):
+    &quot;&quot;&quot;
+    Poll data_ready (up to 2 s) then read all three values.
+    Reading .CO2 triggers the hardware fetch; .temperature/.relative_humidity
+    return the same packet&#x27;s cached values.
+    &quot;&quot;&quot;
+    deadline = time.monotonic() + 2.0
+    while not scd.data_ready:
+        if time.monotonic() &gt; deadline:
+            raise TimeoutError(&#x27;SCD41 data_ready timeout&#x27;)
+        time.sleep(0.05)
+    return scd.CO2, scd.temperature, scd.relative_humidity
+
+
+def read_bme280(bme):
+    return bme.temperature, bme.humidity, bme.pressure
+
+
+def read_ltr390(ltr):
+    &quot;&quot;&quot;
+    LTR390 can only be in one mode at a time.
+    Switch to UV mode, wait one measurement cycle, read UV data,
+    then switch to ALS mode and read lux.
+    &quot;&quot;&quot;
+    ltr.mode = _LTR_UVS
+    time.sleep(0.12)
+    uv_raw = ltr.uvs
+    uvi    = ltr.uvi
+
+    ltr.mode = _LTR_ALS
+    time.sleep(0.12)
+    lux = ltr.lux
+
+    return uv_raw, uvi, lux
+
+
+_ADS_PGA_V   = 4.096    # full-scale voltage for gain=1 (±4.096 V)
+_ADS_MAX_CNT = 32767   # max positive count for a 16-bit signed ADC
+
+def _counts_to_volts(raw):
+    return raw * _ADS_PGA_V / _ADS_MAX_CNT
+
+def read_ads(no2_ch, co_ch, nh3_ch):
+    &quot;&quot;&quot;
+    Read one sample per channel (one I2C transaction each) then compute
+    voltage locally. Reading .voltage and .value separately triggers two
+    hardware reads per channel — the library re-issues a full conversion
+    each time — which doubles I2C traffic and can cause intermittent
+    failures if any of the six transactions gets an error.
+    &quot;&quot;&quot;
+    n_r = no2_ch.value   # single read, A0 = NO₂
+    c_r = co_ch.value    # single read, A1 = CO
+    h_r = nh3_ch.value   # single read, A2 = NH₃
+    return (
+        _counts_to_volts(n_r), n_r,
+        _counts_to_volts(c_r), c_r,
+        _counts_to_volts(h_r), h_r,
+    )
+
+
+def read_pms(ser):
+    &quot;&quot;&quot;
+    Read one PMS5003 32-byte frame. Returns (pm1_0_atm, pm2_5_atm, pm10_atm) µg/m³.
+
+    Frame layout (Plantower datasheet):
+      [0-1]   0x42 0x4D start bytes
+      [2-3]   frame length = 28
+      [4-9]   PM1.0/PM2.5/PM10 CF=1 (standard)
+      [10-15] PM1.0/PM2.5/PM10 atmospheric  ← logged values
+      [16-27] particle counts by diameter bin
+      [28-29] reserved
+      [30-31] checksum = sum(bytes[0:30]) big-endian uint16
+
+    Why the flush: sensor streams at ~1 Hz, but we read every 10 s, so up to
+    10 stale frames queue in the kernel buffer. Without flushing, we can begin
+    parsing mid-frame and get a checksum error on every cycle. After
+    reset_input_buffer() the next byte we see is the start of a fresh frame;
+    at 9600 baud that arrives within ~1 s, well inside the 3 s deadline.
+    &quot;&quot;&quot;
+    # Discard stale queued frames before syncing to a fresh one
+    ser.reset_input_buffer()
+
+    deadline = time.monotonic() + 3.0   # ≤1 s wait for next frame + 30-byte read margin
+    while time.monotonic() &lt; deadline:
+        b = ser.read(1)
+        if not b:
+            # read(1) hit the port timeout — no bytes arriving at all
+            continue
+        if b != b&#x27;\x42&#x27;:
+            continue
+        b2 = ser.read(1)
+        if b2 != b&#x27;\x4D&#x27;:
+            continue
+        rest = ser.read(30)
+        if len(rest) != 30:
+            log.debug(&#x27;PMS5003: short read (%d/30 bytes)&#x27;, len(rest))
+            continue
+        frame     = b&#x27;\x42\x4D&#x27; + rest
+        cs_calc   = sum(frame[:30])
+        cs_stored = struct.unpack(&#x27;&gt;H&#x27;, frame[30:32])[0]
+        if cs_calc != cs_stored:
+            log.debug(&#x27;PMS checksum mismatch (calc=%d stored=%d)&#x27;, cs_calc, cs_stored)
+            continue
+        pm1, pm25, pm10 = struct.unpack(&#x27;&gt;HHH&#x27;, frame[10:16])
+        return pm1, pm25, pm10
+    raise TimeoutError(&#x27;PMS5003: no valid frame in 3.0 s&#x27;)
+
+
+def read_gps(ser):
+    &quot;&quot;&quot;
+    Read NMEA sentences for a fixed 2.0-second window.
+
+    The NEO-6M emits one burst of sentences per second (GGA, GSA, GSV, RMC)
+    lasting ~100-200 ms, then goes silent for ~800 ms.  The previous 0.5 s
+    window with `break` on empty frequently landed in the silent gap and
+    returned fix=0 even when the hardware had a valid lock.
+
+    Key fix: 2.0 s window guarantees at least one full burst regardless of
+    where in the 1-second cycle the read starts.  An empty readline() means
+    mid-burst silence, NOT end of data — do NOT break, just loop back.
+    readline() already blocks for up to ser.timeout (0.2 s) before returning
+    b&#x27;&#x27;, so the loop doesn&#x27;t busy-spin during silence.
+
+    sats is populated from GGA (used-in-fix count) when available, and from
+    GSV (total-in-view) when not — so it climbs during acquisition even
+    before a fix is established, giving a visible progress indicator on the OLED.
+
+    Returns (fix_qual, lat, lon, alt_m, sats).  Blanks when no fix.
+    &quot;&quot;&quot;
+    fix, lat, lon, alt, sats = 0, &#x27;&#x27;, &#x27;&#x27;, &#x27;&#x27;, &#x27;&#x27;
+    deadline = time.monotonic() + 2.0
+
+    while time.monotonic() &lt; deadline:
+        try:
+            raw = ser.readline()   # blocks up to ser.timeout (0.2 s) if silent
+        except Exception:
+            continue               # port hiccup; keep trying until deadline
+
+        if not raw:
+            # Silent gap between 1 Hz bursts — keep looping, next burst is coming.
+            # This is the critical change: the old `break` here was the bug.
+            continue
+
+        try:
+            line = raw.decode(&#x27;ascii&#x27;, errors=&#x27;replace&#x27;).strip()
+            if not line.startswith(&#x27;$&#x27;):
+                continue
+            msg = pynmea2.parse(line)
+        except Exception:
+            continue
+
+        stype = msg.sentence_type
+
+        # GGA: primary source — fix quality, position, altitude, sats used in fix.
+        # Read num_sats even when fix=0; it climbs during acquisition.
+        if stype == &#x27;GGA&#x27;:
+            try:
+                if msg.num_sats:
+                    sats = msg.num_sats
+                if msg.gps_qual and int(msg.gps_qual) &gt; 0:
+                    fix = int(msg.gps_qual)
+                    lat = msg.latitude
+                    lon = msg.longitude
+                    alt = msg.altitude
+            except Exception:
+                pass
+
+        # RMC: fallback lat/lon source when GGA hasn&#x27;t yielded a fix yet
+        elif stype == &#x27;RMC&#x27;:
+            try:
+                if msg.status == &#x27;A&#x27; and not lat:
+                    fix = 1
+                    lat = msg.latitude
+                    lon = msg.longitude
+            except Exception:
+                pass
+
+        # GSV: total satellites in view — available before fix, useful for
+        # watching acquisition progress on the OLED satellite count display.
+        # Only used if GGA hasn&#x27;t already populated sats.
+        elif stype == &#x27;GSV&#x27;:
+            try:
+                n = msg.num_sv_in_view
+                if n and not sats:
+                    sats = str(n)
+            except Exception:
+                pass
+
+    return fix, lat, lon, alt, sats
+
+
+def capture_mic():
+    &quot;&quot;&quot;
+    Spawn arecord for MIC_DURATION seconds, load the WAV, and compute RMS
+    and dBFS. Returns (rms, dbfs).
+
+    S32_LE is 32-bit signed; full scale = 2^31. Low bits are thermal noise —
+    compute RMS on raw int32 values, don&#x27;t shift them.
+    &quot;&quot;&quot;
+    subprocess.run(
+        [&#x27;arecord&#x27;,
+         &#x27;-D&#x27;, MIC_DEVICE,
+         &#x27;-f&#x27;, MIC_FORMAT,
+         &#x27;-r&#x27;, str(MIC_RATE),
+         &#x27;-c&#x27;, str(MIC_CHANNELS),
+         &#x27;-d&#x27;, str(MIC_DURATION),
+         &#x27;-q&#x27;,              # suppress arecord&#x27;s own progress output
+         MIC_TMPFILE],
+        check=True,
+        capture_output=True,
+        timeout=MIC_DURATION + 5,
+    )
+    with wave.open(MIC_TMPFILE, &#x27;rb&#x27;) as wf:
+        raw = wf.readframes(wf.getnframes())
+    samples = np.frombuffer(raw, dtype=np.int32).astype(np.float64)
+    rms  = float(np.sqrt(np.mean(samples ** 2)))
+    dbfs = 20.0 * math.log10(rms / 2_147_483_648.0) if rms &gt; 0.0 else -120.0
+    return rms, dbfs
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# OLED — system health panel
+# ─────────────────────────────────────────────────────────────────────────────
+
+_FONT = ImageFont.load_default()   # 6×8 px bitmap → ~21 chars wide on 128 px
+
+
+def draw_oled(oled, *, now_str, row_n, health, gps_fix, gps_sats,
+              pic_n, secs_since_pic, warmed_up):
+    &quot;&quot;&quot;
+    System health panel on 128×64 SSD1306.
+    Answers at a glance: Is it recording? GPS locked? Anything broken?
+    Never raises — an OLED failure must not kill logging.
+
+    Layout (6 rows, ~21 chars each at 6 px/char):
+      17:25:30  LOG #142        clock + running row count
+      GPS: LOCKED  8 sats       position fix + satellite count
+      CO2 OK   ATM OK           SCD41 | BME280  (CO2 shows WARM for first 5 min)
+      UV  OK   GAS OK           LTR390 | ADS1115/MICS-6814
+      PM  OK   MIC OK           PMS5003 (particulates) | ICS-43434 (microphone)
+      PHOTO:  14s ago  #3       seconds since last JPEG + total photo count
+
+    Status tokens are 4 chars so the two columns stay aligned:
+      OK   — sensor read succeeded this cycle
+      FAIL — sensor read threw an exception this cycle
+      WARM — sensor is still in its warm-up period (CO2 only, first 5 min)
+    &quot;&quot;&quot;
+    try:
+        img  = Image.new(&#x27;1&#x27;, (128, 64), 0)
+        draw = ImageDraw.Draw(img)
+
+        def _st(ok, warmup=False):
+            if warmup:  return &#x27;WARM&#x27;
+            return &#x27;OK  &#x27; if ok else &#x27;FAIL&#x27;
+
+        # Row 0 — clock + row count (advancing clock = loop is alive)
+        draw.text((0,  0), f&#x27;{now_str}  LOG #{row_n}&#x27;, font=_FONT, fill=1)
+
+        # Row 1 — GPS fix in plain English
+        gps_label = &#x27;LOCKED&#x27; if gps_fix else &#x27;NO FIX&#x27;
+        sat_n     = str(gps_sats).strip() if gps_sats else &#x27;0&#x27;
+        draw.text((0, 10), f&#x27;GPS: {gps_label}  {sat_n} sats&#x27;, font=_FONT, fill=1)
+
+        # Rows 2-4 — sensor health in two aligned columns (4-char status tokens)
+        # Column 1 starts at x=0, column 2 starts at char position 9 (54 px)
+        co2_s = _st(health[&#x27;scd41&#x27;], warmup=not warmed_up)
+        atm_s = _st(health[&#x27;bme280&#x27;])
+        draw.text((0, 20), f&#x27;CO2 {co2_s} ATM {atm_s}&#x27;, font=_FONT, fill=1)
+
+        uv_s  = _st(health[&#x27;ltr390&#x27;])
+        gas_s = _st(health[&#x27;ads1115&#x27;])
+        draw.text((0, 30), f&#x27;UV  {uv_s} GAS {gas_s}&#x27;, font=_FONT, fill=1)
+
+        pm_s  = _st(health[&#x27;pms5003&#x27;])
+        mic_s = _st(health[&#x27;mic&#x27;])
+        draw.text((0, 40), f&#x27;PM  {pm_s} MIC {mic_s}&#x27;, font=_FONT, fill=1)
+
+        # Row 5 — photo cadence (confirms camera is firing every 60 s)
+        secs = min(secs_since_pic, 999)
+        draw.text((0, 52), f&#x27;PHOTO:{secs:&gt;4}s ago  #{pic_n}&#x27;, font=_FONT, fill=1)
+
+        oled.image(img.convert(&#x27;1&#x27;))
+        oled.show()
+    except Exception:
+        return False
+    return True
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# File setup
+# ─────────────────────────────────────────────────────────────────────────────
+
+def setup_dirs():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def open_run_csv():
+    ts   = datetime.now().strftime(&#x27;%Y%m%d_%H%M%S&#x27;)
+    path = DATA_DIR / f&#x27;hatlog_{ts}.csv&#x27;
+    fh   = open(path, &#x27;a&#x27;, newline=&#x27;&#x27;)
+    w    = csv.DictWriter(fh, fieldnames=CSV_COLUMNS, extrasaction=&#x27;ignore&#x27;)
+    if path.stat().st_size == 0:
+        w.writeheader()
+        fh.flush()
+    log.info(&#x27;CSV: %s&#x27;, path)
+    return fh, w
+
+
+def open_baseline():
+    fh = open(BASELINE_CSV, &#x27;w&#x27;, newline=&#x27;&#x27;)
+    w  = csv.writer(fh)
+    w.writerow([&#x27;timestamp&#x27;, &#x27;elapsed_s&#x27;,
+                &#x27;no2_volt&#x27;, &#x27;no2_raw&#x27;, &#x27;co_volt&#x27;, &#x27;co_raw&#x27;, &#x27;nh3_volt&#x27;, &#x27;nh3_raw&#x27;])
+    fh.flush()
+    return fh, w
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Main loop
+# ─────────────────────────────────────────────────────────────────────────────
+
+def main():
+    setup_dirs()
+
+    # ── Hardware init ─────────────────────────────────────────────────────────
+    i2c  = busio.I2C(board.SCL, board.SDA)
+    scd  = _try(&#x27;SCD41&#x27;,   lambda: _init_scd41(i2c))
+    bme  = _try(&#x27;BME280&#x27;,  lambda: _init_bme280(i2c))
+    ltr  = _try(&#x27;LTR390&#x27;,  lambda: _init_ltr390(i2c))
+    oled = _try(&#x27;OLED&#x27;,    lambda: _init_oled(i2c))
+
+    ads_r = _try(&#x27;ADS1115&#x27;, lambda: _init_ads(i2c))
+    no2_ch, co_ch, nh3_ch = ads_r if ads_r else (None, None, None)
+
+    # Serial sensors: timeout short enough to not stall a 10 s cycle
+    gps_ser = _try(&#x27;GPS&#x27;,     lambda: serial.Serial(GPS_PORT, GPS_BAUD, timeout=0.2))
+    pms_ser = _try(&#x27;PMS5003&#x27;, _init_pms)
+
+    camera = _try(&#x27;Camera&#x27;, _init_camera)
+
+    # ── Files ─────────────────────────────────────────────────────────────────
+    csv_fh, csv_w = open_run_csv()
+    bl_fh,  bl_w  = open_baseline()
+    baseline_closed = False
+
+    # ── State ─────────────────────────────────────────────────────────────────
+    start    = time.monotonic()
+    row_n    = 0
+    pic_n    = 0
+    last_pic = start   # first photo fires after one PHOTO_INTERVAL
+
+    # Health flags persist across cycles: OLED always shows last-known state
+    health = dict.fromkeys(
+        (&#x27;scd41&#x27;, &#x27;bme280&#x27;, &#x27;ltr390&#x27;, &#x27;ads1115&#x27;, &#x27;pms5003&#x27;, &#x27;gps&#x27;, &#x27;mic&#x27;), False
+    )
+
+    # Re-open serial port after this many consecutive failures
+    MAX_SERIAL_FAILS = 5
+    gps_fails = 0
+    pms_fails = 0
+    oled_fail_streak = 0   # consecutive draw failures; triggers re-init at 3
+
+    # ── Shutdown handler ──────────────────────────────────────────────────────
+    running = [True]
+    def _shutdown(sig, _frame):
+        log.info(&#x27;Signal %d received — shutting down&#x27;, sig)
+        running[0] = False
+
+    signal.signal(signal.SIGINT,  _shutdown)
+    signal.signal(signal.SIGTERM, _shutdown)
+
+    log.info(&#x27;=&#x27; * 50)
+    log.info(&#x27;hatlogger START — %s&#x27;, datetime.now().isoformat(timespec=&#x27;seconds&#x27;))
+    log.info(&#x27;=&#x27; * 50)
+    log.info(&#x27;SCD41 needs %d s warm-up; MICS baseline for first %d s.&#x27;,
+             SCD41_WARMUP_S, MICS_BASELINE_END_S)
+
+    # ── Main cycle ────────────────────────────────────────────────────────────
+    cycle = 0
+    while running[0]:
+        # Monotonic fire time — prevents drift across long cycles
+        fire_at  = start + cycle * SENSOR_INTERVAL
+        sleep_s  = fire_at - time.monotonic()
+        if sleep_s &gt; 0:
+            time.sleep(sleep_s)
+        if not running[0]:
+            break
+
+        elapsed = time.monotonic() - start
+        ts      = datetime.now()
+        ts_iso  = ts.strftime(&#x27;%Y-%m-%dT%H:%M:%S&#x27;)
+        warmed  = elapsed &gt;= SCD41_WARMUP_S
+
+        # Start with blanks; only populate on successful reads
+        row               = {c: &#x27;&#x27; for c in CSV_COLUMNS}
+        row[&#x27;timestamp&#x27;]  = ts_iso
+        row[&#x27;warmed_up&#x27;]  = int(warmed)
+
+        # ── SCD41: CO₂ + temperature + humidity ──────────────────────────────
+        if scd:
+            try:
+                co2, s_t, s_rh = read_scd41(scd)
+                row[&#x27;scd41_co2_ppm&#x27;] = round(co2, 1)
+                row[&#x27;scd41_temp_c&#x27;]  = round(s_t,  2)
+                row[&#x27;scd41_rh_pct&#x27;]  = round(s_rh, 2)
+                health[&#x27;scd41&#x27;] = True
+            except Exception as e:
+                health[&#x27;scd41&#x27;] = False
+                log.warning(&#x27;SCD41: %s&#x27;, e)
+
+        # ── BME280: temperature + humidity + pressure ─────────────────────────
+        if bme:
+            try:
+                b_t, b_rh, b_p = read_bme280(bme)
+                row[&#x27;bme280_temp_c&#x27;]       = round(b_t,  2)
+                row[&#x27;bme280_rh_pct&#x27;]       = round(b_rh, 2)
+                row[&#x27;bme280_pressure_hpa&#x27;] = round(b_p,  2)
+                health[&#x27;bme280&#x27;] = True
+            except Exception as e:
+                health[&#x27;bme280&#x27;] = False
+                log.warning(&#x27;BME280: %s&#x27;, e)
+
+        # ── LTR390: UV index + ambient light ─────────────────────────────────
+        if ltr:
+            try:
+                uv_raw, uvi, lux = read_ltr390(ltr)
+                row[&#x27;ltr390_uv_raw&#x27;]    = uv_raw
+                row[&#x27;ltr390_uvi&#x27;]       = round(uvi, 3)
+                row[&#x27;ltr390_light_lux&#x27;] = round(lux, 2)
+                health[&#x27;ltr390&#x27;] = True
+            except Exception as e:
+                health[&#x27;ltr390&#x27;] = False
+                log.warning(&#x27;LTR390: %s&#x27;, e)
+
+        # ── ADS1115 / MICS-6814: gas voltages (NO₂, CO, NH₃) ────────────────
+        # Values are RELATIVE, not absolute ppm — MICS runs at 3.3 V (no dividers)
+        if no2_ch is not None:
+            try:
+                n_v, n_r, c_v, c_r, h_v, h_r = read_ads(no2_ch, co_ch, nh3_ch)
+                row[&#x27;mics_no2_volt&#x27;] = round(n_v, 4)
+                row[&#x27;mics_no2_raw&#x27;]  = n_r
+                row[&#x27;mics_co_volt&#x27;]  = round(c_v, 4)
+                row[&#x27;mics_co_raw&#x27;]   = c_r
+                row[&#x27;mics_nh3_volt&#x27;] = round(h_v, 4)
+                row[&#x27;mics_nh3_raw&#x27;]  = h_r
+                health[&#x27;ads1115&#x27;] = True
+
+                # Baseline: first MICS_BASELINE_END_S seconds of clean-air readings
+                # Used later to convert relative voltages via datasheet curves
+                if not baseline_closed:
+                    bl_w.writerow([ts_iso, round(elapsed, 1),
+                                   round(n_v, 4), n_r,
+                                   round(c_v, 4), c_r,
+                                   round(h_v, 4), h_r])
+                    bl_fh.flush()
+                    if elapsed &gt;= MICS_BASELINE_END_S:
+                        bl_fh.close()
+                        baseline_closed = True
+                        log.info(&#x27;MICS baseline complete → %s&#x27;, BASELINE_CSV)
+
+            except Exception as e:
+                health[&#x27;ads1115&#x27;] = False
+                # exc_info=True adds the full traceback so the real error is
+                # visible in service.log, not just the exception message
+                log.warning(&#x27;ADS1115: %s&#x27;, e, exc_info=True)
+
+        # ── PMS5003: particulates PM1.0, PM2.5, PM10 ─────────────────────────
+        if pms_ser:
+            try:
+                pm1, pm25, pm10 = read_pms(pms_ser)
+                row[&#x27;pms_pm1_0&#x27;]  = pm1
+                row[&#x27;pms_pm2_5&#x27;]  = pm25
+                row[&#x27;pms_pm10&#x27;]   = pm10
+                health[&#x27;pms5003&#x27;] = True
+                pms_fails = 0
+            except Exception as e:
+                health[&#x27;pms5003&#x27;] = False
+                pms_fails += 1
+                log.warning(&#x27;PMS5003 (fail #%d): %s&#x27;, pms_fails, e)
+                if pms_fails &gt;= MAX_SERIAL_FAILS:
+                    log.warning(&#x27;Re-opening PMS5003 serial port&#x27;)
+                    try:    pms_ser.close()
+                    except Exception: pass
+                    pms_ser   = _try(&#x27;PMS5003&#x27;, _init_pms)
+                    pms_fails = 0
+
+        # ── GPS: lat/lon/alt/sats ─────────────────────────────────────────────
+        if gps_ser:
+            try:
+                g_fix, g_lat, g_lon, g_alt, g_sats = read_gps(gps_ser)
+                row[&#x27;gps_fix&#x27;]   = g_fix
+                row[&#x27;gps_lat&#x27;]   = g_lat
+                row[&#x27;gps_lon&#x27;]   = g_lon
+                row[&#x27;gps_alt_m&#x27;] = g_alt
+                row[&#x27;gps_sats&#x27;]  = g_sats
+                health[&#x27;gps&#x27;] = True
+                gps_fails = 0
+            except Exception as e:
+                health[&#x27;gps&#x27;] = False
+                gps_fails += 1
+                log.warning(&#x27;GPS (fail #%d): %s&#x27;, gps_fails, e)
+                if gps_fails &gt;= MAX_SERIAL_FAILS:
+                    log.warning(&#x27;Re-opening GPS serial port&#x27;)
+                    try:    gps_ser.close()
+                    except Exception: pass
+                    gps_ser   = _try(&#x27;GPS&#x27;, lambda: serial.Serial(GPS_PORT, GPS_BAUD, timeout=0.2))
+                    gps_fails = 0
+        else:
+            row[&#x27;gps_fix&#x27;] = 0
+
+        # ── Microphone: sound level (RMS + dBFS) ─────────────────────────────
+        try:
+            rms, dbfs = capture_mic()
+            row[&#x27;mic_rms&#x27;]  = round(rms,  2)
+            row[&#x27;mic_dbfs&#x27;] = round(dbfs, 2)
+            health[&#x27;mic&#x27;] = True
+        except Exception as e:
+            health[&#x27;mic&#x27;] = False
+            log.warning(&#x27;Mic: %s&#x27;, e)
+
+        # ── Camera: JPEG every PHOTO_INTERVAL seconds ─────────────────────────
+        now_mono = time.monotonic()
+        if camera and (now_mono - last_pic) &gt;= PHOTO_INTERVAL:
+            fname = f&#x27;photo_{ts.strftime(&quot;%Y-%m-%dT%H-%M-%S&quot;)}.jpg&#x27;
+            try:
+                camera.capture_file(str(PHOTO_DIR / fname))
+                row[&#x27;photo_file&#x27;] = fname
+                pic_n   += 1
+                last_pic = now_mono
+                log.info(&#x27;Photo: %s&#x27;, fname)
+            except Exception as e:
+                log.warning(&#x27;Camera: %s&#x27;, e)
+
+        # ── Health columns: 1=OK, 0=FAIL ─────────────────────────────────────
+        for key in health:
+            row[f&#x27;health_{key}&#x27;] = int(health[key])
+
+        # ── Write CSV row ─────────────────────────────────────────────────────
+        try:
+            csv_w.writerow(row)
+            csv_fh.flush()
+            row_n += 1
+            # Periodic fsync so data survives abrupt power loss (roughly every minute)
+            if row_n % 6 == 0:
+                os.fsync(csv_fh.fileno())
+        except Exception as e:
+            log.error(&#x27;CSV write failed: %s&#x27;, e)
+
+        # ── OLED refresh + self-recovery ──────────────────────────────────────
+        # draw_oled returns True on success, False on any I²C exception.
+        # Three consecutive failures → re-init the SSD1306 object so a
+        # transient glitch doesn&#x27;t leave the display dark for the entire run.
+        # If oled is None (initial init failed), attempt recovery every 30 cycles.
+        if oled:
+            ok = draw_oled(
+                oled,
+                now_str=ts.strftime(&#x27;%H:%M:%S&#x27;),
+                row_n=row_n,
+                health=health,
+                gps_fix=row.get(&#x27;gps_fix&#x27;, 0),
+                gps_sats=row.get(&#x27;gps_sats&#x27;, &#x27;&#x27;),
+                pic_n=pic_n,
+                secs_since_pic=int(time.monotonic() - last_pic),
+                warmed_up=warmed,
+            )
+            if ok:
+                oled_fail_streak = 0
+            else:
+                oled_fail_streak += 1
+                if oled_fail_streak &gt;= 3:
+                    log.warning(&#x27;OLED: %d consecutive draw failures — re-initialising&#x27;,
+                                oled_fail_streak)
+                    try:    oled.deinit()
+                    except Exception: pass
+                    oled = _try(&#x27;OLED&#x27;, lambda: _init_oled(i2c))
+                    oled_fail_streak = 0
+        elif cycle % 30 == 0:
+            log.info(&#x27;OLED: no display — attempting recovery re-init&#x27;)
+            oled = _try(&#x27;OLED&#x27;, lambda: _init_oled(i2c))
+            oled_fail_streak = 0
+
+        cycle += 1
+
+    # ── Clean shutdown ────────────────────────────────────────────────────────
+    log.info(&#x27;Shutting down...&#x27;)
+    csv_path = csv_fh.name   # save before close; .name survives after close
+    try:
+        csv_fh.flush()
+        os.fsync(csv_fh.fileno())
+        csv_fh.close()
+    except Exception:
+        pass
+    if row_n == 0:
+        # No rows written (crashed before first cycle or stopped immediately).
+        # Remove the header-only file so the data directory stays clean.
+        try:
+            Path(csv_path).unlink(missing_ok=True)
+            log.info(&#x27;CSV: no rows written — removed %s&#x27;, csv_path)
+        except Exception:
+            pass
+    if not baseline_closed:
+        try:    bl_fh.close()
+        except Exception: pass
+    for ser in (gps_ser, pms_ser):
+        try:    ser.close()
+        except Exception: pass
+    if camera:
+        try:
+            camera.stop()
+            camera.close()
+        except Exception: pass
+    if oled:
+        try:
+            oled.fill(0)
+            oled.show()
+        except Exception: pass
+    log.info(&#x27;Done — %d rows logged.&#x27;, row_n)
+
+
+if __name__ == &#x27;__main__&#x27;:
+    main()
+</pre><h2>pi/hatlogger.service</h2><p class=m>The systemd service that starts the logger when the Pi boots, waits for the USB and I2C devices, and restarts the logger if it crashes. <a href='pi/hatlogger.service'>raw file</a></p><pre># hatlogger.service — Hatmosphere air quality hat logger
+#
+# INSTALL (run once, on the Pi over SSH):
+#
+#   sudo cp /home/tgood112/hatlogger.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable hatlogger
+#   sudo systemctl start hatlogger
+#
+# MANAGE:
+#   sudo systemctl status hatlogger        # live status
+#   sudo journalctl -u hatlogger -f        # systemd journal (live)
+#   tail -f /home/tgood112/hat_data/service.log   # script&#x27;s own log (readable on SD card)
+#   sudo systemctl stop hatlogger          # stop without disabling
+#   sudo systemctl disable hatlogger       # stop AND don&#x27;t run on next boot
+
+[Unit]
+Description=Hatmosphere Air Quality Hat Logger
+# Start after the full multi-user runlevel — USB, I2C, ALSA, and GPIO
+# are all up by this point. The ExecStartPre sleep adds extra margin.
+After=multi-user.target
+# Do not cap restart attempts — we want this to keep retrying indefinitely
+# even if the sensor causes rapid failures on startup.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=tgood112
+WorkingDirectory=/home/tgood112
+
+# Step 1: ensure the data directory exists before systemd tries to write logs there
+ExecStartPre=/bin/mkdir -p /home/tgood112/hat_data
+
+# Step 2: 25-second boot delay.
+# Gives time for: USB CP2102 adapter to enumerate (/dev/ttyUSB0),
+# ALSA ICS-43434 mic (card 1) to register, I2C bus and camera to be ready.
+# Without this, the script starts before /dev/ttyUSB0 appears and logs PMS as FAIL
+# for the entire run.
+ExecStartPre=/bin/sleep 25
+
+# Point directly at the venv Python binary — this gives it access to all
+# pip-installed libraries without needing `source activate`.
+# Never use the system Python here; it lacks the sensor libraries.
+ExecStart=/home/tgood112/hat-env/bin/python3 /home/tgood112/hat_logger.py
+
+# Restart on any exit (crash, OOM, unhandled exception).
+# RestartSec gives the hardware a moment to settle between attempts.
+Restart=always
+RestartSec=10
+
+# Disable Python&#x27;s output buffering so log lines appear in service.log
+# immediately rather than being held in a buffer until the process exits.
+Environment=PYTHONUNBUFFERED=1
+
+# Append both stdout (Python logging) and stderr (tracebacks, import errors)
+# to a single file on the SD card. Use `append:` so restarts don&#x27;t truncate
+# the log — each run&#x27;s output accumulates in the same file.
+# Read it after a field session by ejecting the SD card; no SSH needed.
+StandardOutput=append:/home/tgood112/hat_data/service.log
+StandardError=append:/home/tgood112/hat_data/service.log
+
+[Install]
+# Start automatically at every normal boot (multi-user runlevel).
+WantedBy=multi-user.target
+</pre><p class=m>Two small scripts I used to test sensors one at a time before running the logger: <a href='pi/ads_test.py'>pi/ads_test.py</a> (the ADS1115 and gas sensor) and <a href='pi/pms_test.py'>pi/pms_test.py</a> (the PMS5003 particulate sensor).</p><h2>correct_data.py</h2><p class=m>Corrects the readings. It adjusts PM2.5 for humidity with the EPA/Barkjohn formula and removes drift from the gas sensors with a rolling 15 minute baseline. <a href='correct_data.py'>raw file</a></p><pre>#!/usr/bin/env python3
+&quot;&quot;&quot;
+HATMOSPHERE data correction pipeline -- run on the 6 confirmed real runs.
+
+Adds a documented, literature-grounded correction/analysis layer on top of
+each run&#x27;s CSV. NEVER modifies or overwrites the original run CSV or
+photos -- writes a new &quot;&lt;run&gt;_analysis.csv&quot; alongside it. Nothing is
+deleted; everything questionable is flagged, not silently dropped.
+
+=====================================================================
+PM1.0 / PM2.5 / PM10 (PMS5003) -- humidity correction
+=====================================================================
+Source: US EPA / Barkjohn et al. 2021 (AMT) linear correction for
+Plantower-based low-cost sensors:
+    PM2.5_corrected = 0.524 * PM2.5_raw - 0.0862*RH + 5.75
+RH = BME280 relative humidity (per project brief).
+- Negative results clamped to 0.
+- No published formula exists for PM1.0/PM10 specifically -- the SAME
+  multiplicative ratio (corrected_pm25/raw_pm25) is applied to them.
+  Documented EXTRAPOLATION, flagged as such, not a separate citation.
+- PMS5003&#x27;s specified linear range tops out ~500 ug/m3. Raw PM2.5 above
+  that is flagged SATURATED_UNCERTAIN_MAGNITUDE.
+- Validity check: PM1 &lt;= PM2.5 &lt;= PM10; violations flagged.
+
+=====================================================================
+MICS-6814 (NO2/CO/NH3) -- relative response only, NOT absolute ppm
+=====================================================================
+Why absolute ppm is not derivable:
+- Datasheet: Vsupply=4.9-5.1V; heater voltages calibrated at that supply
+  (RED~2.4V/OX~1.7V/NH3~2.2V via internal R1=130/R2=820/R3=27 ohm divider
+  off a single 5V rail). This unit ran at 3.3V -&gt; ~66% rated heater
+  voltage -&gt; ~44% rated heating POWER (P~V^2). MOS sensor sensitivity is
+  strongly temperature-dependent (Korotcenkov et al., metal-oxide gas
+  sensor reviews) -- not a linear scaling correctable without calibrating
+  at this exact under-driven point, which wasn&#x27;t done. No proper load
+  resistor divider either, so Rs can&#x27;t be derived from ADC volts.
+=&gt; No absolute ppm claimed anywhere in this pipeline.
+
+Baseline method -- ROLLING, not static per-session:
+Testing against a known combustion event showed this sensor drifts
+continuously for an hour or more even in preheated sessions (confirmed:
+Mvan was still climbing at minute 117 despite a proper preheat). A single
+static &quot;calmest window&quot; baseline can land after real drift has passed a
+genuine spike, making the spike look like a decrease. Fixed with a
+TRAILING ROLLING baseline recomputed per row:
+    trailing_window = 15 min of preceding rows (90 rows @ 10s)
+    baseline(t) = median(raw values in window), excluding rows already
+                  flagged as a spike in a first pass
+    relative_response_pct(t) = (raw(t) - baseline(t)) / baseline(t) * 100
+
+Preheat status (confirmed directly, not inferred):
+- Mvan, Tropicana, Eggertsville, SIL: sensor was PREHEATED (powered on
+  and warming for ~30 min) before logging started. First 15 min of each
+  session flagged INSUFFICIENT_BASELINE_HISTORY (rolling window just
+  doesn&#x27;t have enough prior data yet -- a data-availability flag, not a
+  sensor-state judgment).
+- Yatto, Souza: NO preheat -- logging started from a cold sensor. Even
+  preheated sessions show a steep transient lasting longer than these two
+  runs&#x27; entire duration (16 min and 56 min respectively), so EVERY row in
+  these two runs is flagged NO_PROPER_WARMUP_LOW_CONFIDENCE for the gas
+  channels. Values are still computed and shown, not hidden -- just
+  flagged so they aren&#x27;t read with the same confidence as the preheated
+  four.
+Caveat documented, not resolved: MICS-6814 is cross-sensitive to
+temperature/RH, and Cameroon (73-89% RH) vs Buffalo (~45% RH) differ
+substantially -- some cross-location difference in relative_response
+could be humidity-driven sensor behavior rather than gas concentration.
+
+=====================================================================
+Spike / event flagging (for map visualization)
+=====================================================================
+- pm25_spike: corrected PM2.5 &gt; 3x that session&#x27;s median corrected PM2.5
+  AND corrected PM2.5 &gt; 35.5 ug/m3 (US EPA AQI breakpoint into &quot;Unhealthy
+  for Sensitive Groups&quot; -- a physically meaningful floor). Testing on the
+  real Eggertsville data caught why this floor is necessary: an early
+  version flagged rows at ~25-27 ug/m3 corrected as &quot;spikes&quot; purely
+  because that session&#x27;s overall median was very low (quiet park walk),
+  even though 25-27 ug/m3 is unremarkable ambient air. Relative-only
+  thresholds are scale-blind; the absolute floor prevents a trivial wobble
+  in a very clean session from being reported as an event.
+- gas_spike (per channel): relative_response_pct exceeds a PER-SESSION
+  statistical threshold = max(session_mean + 2*session_stdev, 25%). Each
+  session gets a threshold calibrated to its own noise level (e.g. SIL&#x27;s
+  quiet ~15% swings vs. Yatto/Souza&#x27;s noisier ~80-90% swings) rather than
+  one fixed cutoff that would over- or under-fire depending on session.
+- combustion_fingerprint_candidate: pm25_spike AND &gt;=1 gas_spike on the
+  SAME row (matches the documented PM+CO/NH3 combustion signature).
+Thresholds for MAP VISIBILITY (symbology/filtering), not certified
+concentration claims.
+&quot;&quot;&quot;
+import csv
+import glob
+import os
+import statistics
+from datetime import datetime
+
+DATA_DIR = &quot;/home/claude/work/realdata/workingdataset&quot;
+ROW_INTERVAL_SECONDS = 10
+ROLLING_WINDOW_SECONDS = 15 * 60
+ROLLING_WINDOW_ROWS = ROLLING_WINDOW_SECONDS // ROW_INTERVAL_SECONDS  # 90
+
+PREHEATED_LOCATIONS = {&quot;mvan&quot;, &quot;tropicana&quot;, &quot;eggertsville&quot;, &quot;sil&quot;}
+NO_PREHEAT_LOCATIONS = {&quot;yatto&quot;, &quot;souza&quot;}
+PM_SPIKE_ABS_FLOOR_UGM3 = 35.5  # US EPA AQI breakpoint: Moderate -&gt; Unhealthy for Sensitive Groups
+
+GAS_CHANNELS = [(&quot;no2&quot;, &quot;mics_no2_raw&quot;), (&quot;co&quot;, &quot;mics_co_raw&quot;), (&quot;nh3&quot;, &quot;mics_nh3_raw&quot;)]
+
+ANALYSIS_COLS = [
+    &quot;timestamp&quot;,
+    &quot;pm2_5_corrected_ugm3&quot;, &quot;pm1_0_corrected_ugm3&quot;, &quot;pm10_corrected_ugm3&quot;,
+    &quot;pm_correction_ratio&quot;, &quot;pm_flag&quot;,
+    &quot;mics_no2_relative_pct&quot;, &quot;mics_co_relative_pct&quot;, &quot;mics_nh3_relative_pct&quot;,
+    &quot;mics_flag&quot;,
+    &quot;pm25_spike&quot;, &quot;no2_spike&quot;, &quot;co_spike&quot;, &quot;nh3_spike&quot;,
+    &quot;combustion_fingerprint_candidate&quot;,
+]
+
+SESSION_LOG_COLS = [
+    &quot;location&quot;, &quot;run_folder&quot;, &quot;n_rows&quot;, &quot;duration_min&quot;, &quot;preheated&quot;,
+    &quot;n_pm_saturated&quot;, &quot;n_pm_ordering_violations&quot;,
+    &quot;no2_spike_threshold_pct&quot;, &quot;co_spike_threshold_pct&quot;, &quot;nh3_spike_threshold_pct&quot;,
+    &quot;n_pm25_spikes&quot;, &quot;n_gas_spikes_any_channel&quot;,
+    &quot;n_combustion_fingerprint_candidates&quot;,
+]
+
+
+def f(row, key):
+    v = row.get(key)
+    if v is None or v == &quot;&quot;:
+        return None
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+def correct_pm(row):
+    raw25 = f(row, &quot;pms_pm2_5&quot;)
+    raw1 = f(row, &quot;pms_pm1_0&quot;)
+    raw10 = f(row, &quot;pms_pm10&quot;)
+    rh = f(row, &quot;bme280_rh_pct&quot;)
+    flags = []
+
+    if raw25 is None or rh is None:
+        return None, None, None, None, &quot;MISSING_INPUT&quot;
+
+    corrected25 = 0.524 * raw25 - 0.0862 * rh + 5.75
+    if corrected25 &lt; 0:
+        corrected25 = 0.0
+        flags.append(&quot;CLAMPED_NEGATIVE&quot;)
+
+    ratio = (corrected25 / raw25) if raw25 &gt; 0 else 1.0
+    corrected1 = raw1 * ratio if raw1 is not None else None
+    corrected10 = raw10 * ratio if raw10 is not None else None
+
+    if raw25 &gt; 500:
+        flags.append(&quot;SATURATED_UNCERTAIN_MAGNITUDE&quot;)
+
+    if corrected1 is not None and corrected10 is not None:
+        if not (corrected1 &lt;= corrected25 &lt;= corrected10 + 1e-6):
+            flags.append(&quot;ORDERING_VIOLATION&quot;)
+
+    return corrected25, corrected1, corrected10, ratio, (&quot;;&quot;.join(flags) if flags else &quot;&quot;)
+
+
+def rolling_baselines(series, exclude_mask=None):
+    &quot;&quot;&quot;series: list of value_or_None in row order, evenly spaced at
+    ROW_INTERVAL_SECONDS. Returns list of baseline (or None) per index,
+    using a trailing window of ROLLING_WINDOW_ROWS, optionally excluding
+    indices flagged True in exclude_mask (same length as series).&quot;&quot;&quot;
+    n = len(series)
+    baselines = [None] * n
+    for i in range(n):
+        lo = max(0, i - ROLLING_WINDOW_ROWS)
+        window_vals = []
+        for j in range(lo, i):
+            v = series[j]
+            if v is None:
+                continue
+            if exclude_mask is not None and exclude_mask[j]:
+                continue
+            window_vals.append(v)
+        if window_vals:
+            baselines[i] = statistics.median(window_vals)
+        else:
+            baselines[i] = None
+    return baselines
+
+
+def compute_gas_relative(raw_series):
+    &quot;&quot;&quot;Two-pass rolling baseline: pass 1 raw, flag &gt;100% moves as
+    provisional spikes, pass 2 excludes those from the trailing window so
+    a spike doesn&#x27;t inflate its own local baseline.&quot;&quot;&quot;
+    n = len(raw_series)
+    pass1_baseline = rolling_baselines(raw_series)
+    pass1_rel = []
+    for i in range(n):
+        rv, bl = raw_series[i], pass1_baseline[i]
+        if rv is None or bl is None or bl == 0:
+            pass1_rel.append(None)
+        else:
+            pass1_rel.append((rv - bl) / bl * 100)
+    provisional_spike = [(r is not None and r &gt; 100) for r in pass1_rel]
+
+    pass2_baseline = rolling_baselines(raw_series, exclude_mask=provisional_spike)
+    final_rel = []
+    insufficient_history = []
+    for i in range(n):
+        rv, bl = raw_series[i], pass2_baseline[i]
+        lo = max(0, i - ROLLING_WINDOW_ROWS)
+        n_avail = sum(1 for j in range(lo, i) if raw_series[j] is not None)
+        insufficient_history.append(n_avail &lt; ROLLING_WINDOW_ROWS // 2)
+        if rv is None or bl is None or bl == 0:
+            final_rel.append(None)
+        else:
+            final_rel.append((rv - bl) / bl * 100)
+
+    return final_rel, insufficient_history
+
+
+def process_run(run_dir):
+    folder_name = os.path.basename(run_dir.rstrip(&quot;/&quot;))
+    location = folder_name.split(&quot;-run_&quot;)[0].lower()
+    csv_files = glob.glob(os.path.join(run_dir, &quot;run_*.csv&quot;))
+    if not csv_files:
+        print(f&quot;WARNING: no run CSV found in {folder_name}, skipping&quot;)
+        return None
+    csv_path = csv_files[0]
+
+    with open(csv_path, newline=&quot;&quot;) as fh:
+        rows = list(csv.DictReader(fh))
+
+    if not rows:
+        return {
+            &quot;location&quot;: location, &quot;run_folder&quot;: folder_name, &quot;n_rows&quot;: 0,
+            &quot;duration_min&quot;: 0, &quot;preheated&quot;: location in PREHEATED_LOCATIONS,
+            &quot;n_pm_saturated&quot;: 0, &quot;n_pm_ordering_violations&quot;: 0,
+            &quot;no2_spike_threshold_pct&quot;: &quot;&quot;, &quot;co_spike_threshold_pct&quot;: &quot;&quot;,
+            &quot;nh3_spike_threshold_pct&quot;: &quot;&quot;,
+            &quot;n_pm25_spikes&quot;: 0, &quot;n_gas_spikes_any_channel&quot;: 0,
+            &quot;n_combustion_fingerprint_candidates&quot;: 0,
+        }
+
+    preheated = location in PREHEATED_LOCATIONS
+    if location not in PREHEATED_LOCATIONS and location not in NO_PREHEAT_LOCATIONS:
+        print(f&quot;WARNING: location &#x27;{location}&#x27; (folder {folder_name}) not in either &quot;
+              f&quot;preheat list -- defaulting to treating as NOT preheated (conservative).&quot;)
+
+    dts = [datetime.fromisoformat(r[&quot;timestamp&quot;]) for r in rows]
+    duration_min = (dts[-1] - dts[0]).total_seconds() / 60.0
+
+    pm_results = [correct_pm(r) for r in rows]
+    corrected_pm25_list = [c25 for c25, *_ in pm_results if c25 is not None]
+    pm25_median = statistics.median(corrected_pm25_list) if corrected_pm25_list else None
+    n_sat = sum(1 for _, _, _, _, fl in pm_results if fl and &quot;SATURATED&quot; in fl)
+    n_order_viol = sum(1 for _, _, _, _, fl in pm_results if fl and &quot;ORDERING_VIOLATION&quot; in fl)
+
+    gas_relative = {}
+    gas_insuff = {}
+    gas_spike_threshold = {}
+    for label, ch in GAS_CHANNELS:
+        series = [f(r, ch) for r in rows]
+        rel, insuff = compute_gas_relative(series)
+        gas_relative[label] = rel
+        gas_insuff[label] = insuff
+        # Per-session statistical threshold: mean + 2*stdev of this run&#x27;s
+        # OWN relative-response distribution, so sessions with very
+        # different characteristic noise levels (e.g. SIL never exceeds
+        # ~15%, Yatto/Souza swing past 80% on ordinary drift) each get a
+        # threshold calibrated to their own behavior -- a fixed cutoff
+        # would either never fire on a quiet session or fire on noise in
+        # a volatile one. Floored at +25% absolute so a dead-flat session
+        # (tiny stdev) doesn&#x27;t flag trivial wobble as a &quot;spike.&quot;
+        valid = [v for v in rel if v is not None]
+        if len(valid) &gt;= 10:
+            mean_v = statistics.mean(valid)
+            std_v = statistics.pstdev(valid)
+            gas_spike_threshold[label] = max(mean_v + 2 * std_v, 25.0)
+        else:
+            gas_spike_threshold[label] = 25.0
+
+    out_rows = []
+    n_pm25_spikes = 0
+    n_gas_spikes = 0
+    n_combo = 0
+
+    for i, r in enumerate(rows):
+        c25, c1, c10, ratio, pm_flag = pm_results[i]
+
+        gas_flags = []
+        if any(gas_insuff[label][i] for label, _ in GAS_CHANNELS):
+            gas_flags.append(&quot;INSUFFICIENT_BASELINE_HISTORY&quot;)
+        if not preheated:
+            gas_flags.append(&quot;NO_PROPER_WARMUP_LOW_CONFIDENCE&quot;)
+
+        no2rel = gas_relative[&quot;no2&quot;][i]
+        corel = gas_relative[&quot;co&quot;][i]
+        nh3rel = gas_relative[&quot;nh3&quot;][i]
+
+        pm_spike = bool(pm25_median and c25 is not None and pm25_median &gt; 0
+                        and c25 &gt; 3 * pm25_median and c25 &gt; PM_SPIKE_ABS_FLOOR_UGM3)
+        no2_spike = bool(no2rel is not None and no2rel &gt; gas_spike_threshold[&quot;no2&quot;])
+        co_spike = bool(corel is not None and corel &gt; gas_spike_threshold[&quot;co&quot;])
+        nh3_spike = bool(nh3rel is not None and nh3rel &gt; gas_spike_threshold[&quot;nh3&quot;])
+        combo = pm_spike and (no2_spike or co_spike or nh3_spike)
+
+        n_pm25_spikes += int(pm_spike)
+        n_gas_spikes += int(no2_spike or co_spike or nh3_spike)
+        n_combo += int(combo)
+
+        out_rows.append({
+            &quot;timestamp&quot;: r[&quot;timestamp&quot;],
+            &quot;pm2_5_corrected_ugm3&quot;: round(c25, 2) if c25 is not None else &quot;&quot;,
+            &quot;pm1_0_corrected_ugm3&quot;: round(c1, 2) if c1 is not None else &quot;&quot;,
+            &quot;pm10_corrected_ugm3&quot;: round(c10, 2) if c10 is not None else &quot;&quot;,
+            &quot;pm_correction_ratio&quot;: round(ratio, 4) if ratio is not None else &quot;&quot;,
+            &quot;pm_flag&quot;: pm_flag or &quot;&quot;,
+            &quot;mics_no2_relative_pct&quot;: round(no2rel, 1) if no2rel is not None else &quot;&quot;,
+            &quot;mics_co_relative_pct&quot;: round(corel, 1) if corel is not None else &quot;&quot;,
+            &quot;mics_nh3_relative_pct&quot;: round(nh3rel, 1) if nh3rel is not None else &quot;&quot;,
+            &quot;mics_flag&quot;: &quot;;&quot;.join(gas_flags),
+            &quot;pm25_spike&quot;: pm_spike, &quot;no2_spike&quot;: no2_spike, &quot;co_spike&quot;: co_spike,
+            &quot;nh3_spike&quot;: nh3_spike, &quot;combustion_fingerprint_candidate&quot;: combo,
+        })
+
+    out_path = os.path.join(run_dir, folder_name + &quot;_analysis.csv&quot;)
+    with open(out_path, &quot;w&quot;, newline=&quot;&quot;) as fh:
+        w = csv.DictWriter(fh, fieldnames=ANALYSIS_COLS)
+        w.writeheader()
+        w.writerows(out_rows)
+
+    return {
+        &quot;location&quot;: location, &quot;run_folder&quot;: folder_name, &quot;n_rows&quot;: len(rows),
+        &quot;duration_min&quot;: round(duration_min, 1), &quot;preheated&quot;: preheated,
+        &quot;n_pm_saturated&quot;: n_sat, &quot;n_pm_ordering_violations&quot;: n_order_viol,
+        &quot;no2_spike_threshold_pct&quot;: round(gas_spike_threshold[&quot;no2&quot;], 1),
+        &quot;co_spike_threshold_pct&quot;: round(gas_spike_threshold[&quot;co&quot;], 1),
+        &quot;nh3_spike_threshold_pct&quot;: round(gas_spike_threshold[&quot;nh3&quot;], 1),
+        &quot;n_pm25_spikes&quot;: n_pm25_spikes, &quot;n_gas_spikes_any_channel&quot;: n_gas_spikes,
+        &quot;n_combustion_fingerprint_candidates&quot;: n_combo,
+    }
+
+
+def main():
+    run_dirs = sorted(d for d in glob.glob(os.path.join(DATA_DIR, &quot;*&quot;)) if os.path.isdir(d))
+    log_rows = []
+    for run_dir in run_dirs:
+        result = process_run(run_dir)
+        if result:
+            log_rows.append(result)
+
+    log_path = os.path.join(DATA_DIR, &quot;_correction_manifest.csv&quot;)
+    with open(log_path, &quot;w&quot;, newline=&quot;&quot;) as fh:
+        w = csv.DictWriter(fh, fieldnames=SESSION_LOG_COLS)
+        w.writeheader()
+        w.writerows(log_rows)
+
+    print(f&quot;Processed {len(log_rows)} runs.&quot;)
+    for r in log_rows:
+        print(f&quot;  {r[&#x27;location&#x27;]:14s} rows={r[&#x27;n_rows&#x27;]:4d} dur={r[&#x27;duration_min&#x27;]:6.1f}min &quot;
+              f&quot;preheat={str(r[&#x27;preheated&#x27;]):5s} pm25_spikes={r[&#x27;n_pm25_spikes&#x27;]:3d} &quot;
+              f&quot;gas_spikes={r[&#x27;n_gas_spikes_any_channel&#x27;]:3d} combo={r[&#x27;n_combustion_fingerprint_candidates&#x27;]}&quot;)
+    print(f&quot;Manifest: {log_path}&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</pre><h2>organize.py</h2><p class=m>Sorts the raw run files into the dataset. <a href='organize.py'>raw file</a></p><pre>#!/usr/bin/env python3
+&quot;&quot;&quot;
+HATMOSPHERE data organizer + timestamp corrector.
+
+Rules:
+- Every CSV row and every photo&#x27;s original timestamp was recorded on a
+  Raspberry Pi system clock that was stuck on Buffalo/Eastern time.
+- If a (raw) timestamp is BEFORE 2026-07-10, it is actually Cameroon local
+  time recorded incorrectly -&gt; add +5 hours to get true local time.
+- If a (raw) timestamp is ON/AFTER 2026-07-10, the clock had already been
+  fixed (or it&#x27;s genuine Buffalo data) -&gt; no correction.
+- Some CSVs have trailing rows corrupted to null bytes (SD card / power-loss
+  artifact) -&gt; strip those before parsing.
+- Every photo gets rotated 180 degrees (camera was mounted upside down).
+- Each CSV run gets its own folder containing the corrected CSV (renamed to
+  its corrected start time) and a photos/ subfolder with that run&#x27;s photos,
+  matched via the photo_file column, rotated, and renamed to their
+  corrected timestamp.
+- Orphan photos (not referenced by any surviving CSV row, likely because
+  their row was in the corrupted tail) are matched back to a run if their
+  corrected timestamp falls inside that run&#x27;s corrected time range.
+  Otherwise they go to _unmatched_photos/.
+- Nothing is silently overwritten: original raw timestamp is preserved in
+  a new `timestamp_raw_buffalo_clock` column, and original filenames are
+  preserved in a manifest.
+&quot;&quot;&quot;
+import csv
+import glob
+import os
+import shutil
+from datetime import datetime, timedelta
+from PIL import Image
+
+RAW_DIR = &quot;/home/claude/work/raw/hat_data&quot;
+PHOTOS_DIR = os.path.join(RAW_DIR, &quot;photos&quot;)
+OUT_DIR = &quot;/home/claude/work/organized&quot;
+CUTOFF = datetime(2026, 7, 10)
+OFFSET = timedelta(hours=5)
+
+HEADER_COLS = [
+    &quot;timestamp&quot;, &quot;scd41_co2_ppm&quot;, &quot;scd41_temp_c&quot;, &quot;scd41_rh_pct&quot;,
+    &quot;bme280_temp_c&quot;, &quot;bme280_rh_pct&quot;, &quot;bme280_pressure_hpa&quot;,
+    &quot;ltr390_uv_raw&quot;, &quot;ltr390_uvi&quot;, &quot;ltr390_light_lux&quot;,
+    &quot;mics_no2_volt&quot;, &quot;mics_no2_raw&quot;, &quot;mics_co_volt&quot;, &quot;mics_co_raw&quot;,
+    &quot;mics_nh3_volt&quot;, &quot;mics_nh3_raw&quot;, &quot;pms_pm1_0&quot;, &quot;pms_pm2_5&quot;, &quot;pms_pm10&quot;,
+    &quot;gps_fix&quot;, &quot;gps_lat&quot;, &quot;gps_lon&quot;, &quot;gps_alt_m&quot;, &quot;gps_sats&quot;,
+    &quot;mic_rms&quot;, &quot;mic_dbfs&quot;, &quot;photo_file&quot;, &quot;warmed_up&quot;,
+    &quot;health_scd41&quot;, &quot;health_bme280&quot;, &quot;health_ltr390&quot;, &quot;health_ads1115&quot;,
+    &quot;health_pms5003&quot;, &quot;health_gps&quot;, &quot;health_mic&quot;,
+]
+OUT_HEADER = HEADER_COLS + [&quot;timestamp_raw_buffalo_clock&quot;]
+
+
+def correct_dt(raw_dt):
+    &quot;&quot;&quot;Apply the July-10 cutoff correction to a raw datetime.&quot;&quot;&quot;
+    if raw_dt &lt; CUTOFF:
+        return raw_dt + OFFSET, True
+    return raw_dt, False
+
+
+def parse_ts(s):
+    return datetime.fromisoformat(s.strip())
+
+
+def clean_rows(fpath):
+    &quot;&quot;&quot;Read a CSV, strip null-byte-padding tail and any genuinely truncated
+    mid-write row (wrong column count, e.g. process killed mid-line), return
+    (rows, n_dropped).&quot;&quot;&quot;
+    with open(fpath, &quot;rb&quot;) as f:
+        raw = f.read()
+    text = raw.replace(b&quot;\x00&quot;, b&quot;&quot;).decode(&quot;utf-8&quot;, errors=&quot;replace&quot;)
+    lines = [l for l in text.splitlines() if l.strip()]
+    if not lines:
+        return [], 0
+    header = next(csv.reader([lines[0]]))
+    n_cols = len(header)
+    body_reader = csv.reader(lines[1:])
+    rows = []
+    n_bad = 0
+    for raw_row in body_reader:
+        if len(raw_row) != n_cols:
+            # genuinely truncated mid-write row -- drop, don&#x27;t guess values
+            n_bad += 1
+            continue
+        r = dict(zip(header, raw_row))
+        ts = r.get(&quot;timestamp&quot;)
+        if not ts:
+            n_bad += 1
+            continue
+        try:
+            parse_ts(ts)
+        except ValueError:
+            n_bad += 1
+            continue
+        rows.append(r)
+    return rows, n_bad
+
+
+def photo_filename_from_dt(dt):
+    return f&quot;photo_{dt.strftime(&#x27;%Y-%m-%dT%H-%M-%S&#x27;)}.jpg&quot;
+
+
+def parse_photo_filename(fname):
+    # photo_2026-06-21T18-55-41.jpg
+    core = fname[len(&quot;photo_&quot;):-len(&quot;.jpg&quot;)]
+    date_part, time_part = core.split(&quot;T&quot;)
+    time_part = time_part.replace(&quot;-&quot;, &quot;:&quot;)
+    return datetime.fromisoformat(f&quot;{date_part}T{time_part}&quot;)
+
+
+def run_folder_name(dt, corrected):
+    tag = &quot;CM&quot; if corrected else &quot;raw&quot;
+    return f&quot;run_{dt.strftime(&#x27;%Y-%m-%dT%H-%M-%S&#x27;)}_{tag}&quot;
+
+
+CORRUPTED_PHOTOS = []  # (src_name, dst_path, size_bytes)
+
+
+def rotate_and_copy_photo(src_path, dst_path):
+    &quot;&quot;&quot;Rotate 180 and save. If the source is corrupted (e.g. 0-byte from a
+    power-loss SD-card artifact), copy it through as-is and log it rather
+    than crashing or silently dropping it.&quot;&quot;&quot;
+    try:
+        with Image.open(src_path) as img:
+            rotated = img.rotate(180)
+            rotated.save(dst_path, quality=95)
+        return True
+    except Exception:
+        shutil.copy2(src_path, dst_path)
+        CORRUPTED_PHOTOS.append((os.path.basename(src_path), dst_path, os.path.getsize(src_path)))
+        return False
+
+
+def main():
+    os.makedirs(OUT_DIR, exist_ok=True)
+    unmatched_dir = os.path.join(OUT_DIR, &quot;_unmatched_photos&quot;)
+    os.makedirs(unmatched_dir, exist_ok=True)
+
+    csv_files = sorted(glob.glob(os.path.join(RAW_DIR, &quot;hatlog_*.csv&quot;)))
+    all_photo_files = set(
+        os.path.basename(p) for p in glob.glob(os.path.join(PHOTOS_DIR, &quot;*.jpg&quot;))
+    )
+
+    manifest_rows = []
+    referenced_photos = set()
+    run_windows = []  # (run_folder_path, start_corrected_dt, end_corrected_dt)
+
+    # ---- Pass 1: process each CSV, write corrected CSV, copy its photos ----
+    for csv_path in csv_files:
+        orig_name = os.path.basename(csv_path)
+        rows, n_bad = clean_rows(csv_path)
+
+        if not rows:
+            # No usable data rows -- derive a name from the filename&#x27;s own
+            # embedded timestamp so it still gets a sensible, correctable name.
+            try:
+                stamp = orig_name.replace(&quot;hatlog_&quot;, &quot;&quot;).replace(&quot;.csv&quot;, &quot;&quot;)
+                raw_dt = datetime.strptime(stamp, &quot;%Y%m%d_%H%M%S&quot;)
+                corrected_dt, was_corrected = correct_dt(raw_dt)
+            except ValueError:
+                corrected_dt, was_corrected = None, False
+            folder = run_folder_name(corrected_dt, was_corrected) if corrected_dt else f&quot;run_UNKNOWN_{orig_name}&quot;
+            run_dir = os.path.join(OUT_DIR, folder)
+            os.makedirs(run_dir, exist_ok=True)
+            os.makedirs(os.path.join(run_dir, &quot;photos&quot;), exist_ok=True)
+            out_csv = os.path.join(run_dir, folder + &quot;.csv&quot;)
+            with open(out_csv, &quot;w&quot;, newline=&quot;&quot;) as f:
+                w = csv.DictWriter(f, fieldnames=OUT_HEADER)
+                w.writeheader()
+            manifest_rows.append({
+                &quot;original_csv&quot;: orig_name, &quot;run_folder&quot;: folder,
+                &quot;n_rows&quot;: 0, &quot;n_corrupted_rows_stripped&quot;: n_bad,
+                &quot;correction_applied&quot;: was_corrected,
+                &quot;start_corrected&quot;: &quot;&quot;, &quot;end_corrected&quot;: &quot;&quot;,
+                &quot;n_photos_matched&quot;: 0, &quot;note&quot;: &quot;EMPTY - no usable data rows&quot;,
+            })
+            continue
+
+        # Determine correction from first row, apply per-row for safety.
+        out_rows = []
+        photo_map = {}  # original photo_file value -&gt; corrected filename
+        first_corr_dt = None
+        last_corr_dt = None
+        for r in rows:
+            raw_dt = parse_ts(r[&quot;timestamp&quot;])
+            corr_dt, was_corrected = correct_dt(raw_dt)
+            if first_corr_dt is None:
+                first_corr_dt = corr_dt
+            last_corr_dt = corr_dt
+
+            new_row = {col: r.get(col, &quot;&quot;) for col in HEADER_COLS}
+            new_row[&quot;timestamp&quot;] = corr_dt.isoformat()
+            new_row[&quot;timestamp_raw_buffalo_clock&quot;] = r[&quot;timestamp&quot;]
+
+            pf = (r.get(&quot;photo_file&quot;) or &quot;&quot;).strip()
+            if pf:
+                referenced_photos.add(pf)
+                new_pf = photo_filename_from_dt(corr_dt)
+                new_row[&quot;photo_file&quot;] = new_pf
+                photo_map[pf] = new_pf
+            out_rows.append(new_row)
+
+        folder = run_folder_name(first_corr_dt, was_corrected)
+        run_dir = os.path.join(OUT_DIR, folder)
+        photos_out = os.path.join(run_dir, &quot;photos&quot;)
+        os.makedirs(photos_out, exist_ok=True)
+
+        out_csv = os.path.join(run_dir, folder + &quot;.csv&quot;)
+        with open(out_csv, &quot;w&quot;, newline=&quot;&quot;) as f:
+            w = csv.DictWriter(f, fieldnames=OUT_HEADER)
+            w.writeheader()
+            w.writerows(out_rows)
+
+        n_matched = 0
+        for orig_pf, new_pf in photo_map.items():
+            src = os.path.join(PHOTOS_DIR, orig_pf)
+            if os.path.exists(src):
+                rotate_and_copy_photo(src, os.path.join(photos_out, new_pf))
+                n_matched += 1
+
+        run_windows.append((run_dir, photos_out, first_corr_dt, last_corr_dt))
+
+        manifest_rows.append({
+            &quot;original_csv&quot;: orig_name, &quot;run_folder&quot;: folder,
+            &quot;n_rows&quot;: len(rows), &quot;n_corrupted_rows_stripped&quot;: n_bad,
+            &quot;correction_applied&quot;: was_corrected,
+            &quot;start_corrected&quot;: first_corr_dt.isoformat(),
+            &quot;end_corrected&quot;: last_corr_dt.isoformat(),
+            &quot;n_photos_matched&quot;: n_matched, &quot;note&quot;: &quot;&quot;,
+        })
+
+    # ---- Pass 2: handle orphan photos (not referenced by any CSV row) ----
+    orphans = sorted(all_photo_files - referenced_photos)
+    n_orphan_matched = 0
+    n_orphan_unmatched = 0
+    for orphan in orphans:
+        try:
+            raw_dt = parse_photo_filename(orphan)
+        except Exception:
+            shutil.copy2(os.path.join(PHOTOS_DIR, orphan), os.path.join(unmatched_dir, orphan))
+            n_orphan_unmatched += 1
+            continue
+        corr_dt, _ = correct_dt(raw_dt)
+        placed = False
+        for run_dir, photos_out, start_dt, end_dt in run_windows:
+            if start_dt &lt;= corr_dt &lt;= end_dt:
+                new_name = photo_filename_from_dt(corr_dt)
+                rotate_and_copy_photo(
+                    os.path.join(PHOTOS_DIR, orphan),
+                    os.path.join(photos_out, new_name.replace(&quot;.jpg&quot;, &quot;_orphanmatch.jpg&quot;)),
+                )
+                placed = True
+                n_orphan_matched += 1
+                break
+        if not placed:
+            new_name = photo_filename_from_dt(corr_dt)
+            rotate_and_copy_photo(
+                os.path.join(PHOTOS_DIR, orphan),
+                os.path.join(unmatched_dir, new_name),
+            )
+            n_orphan_unmatched += 1
+
+    # ---- Manifest ----
+    manifest_path = os.path.join(OUT_DIR, &quot;_manifest.csv&quot;)
+    with open(manifest_path, &quot;w&quot;, newline=&quot;&quot;) as f:
+        w = csv.DictWriter(f, fieldnames=[
+            &quot;original_csv&quot;, &quot;run_folder&quot;, &quot;n_rows&quot;, &quot;n_corrupted_rows_stripped&quot;,
+            &quot;correction_applied&quot;, &quot;start_corrected&quot;, &quot;end_corrected&quot;,
+            &quot;n_photos_matched&quot;, &quot;note&quot;,
+        ])
+        w.writeheader()
+        w.writerows(manifest_rows)
+
+    print(f&quot;Processed {len(csv_files)} CSV files -&gt; {len(run_windows)} runs with data, &quot;
+          f&quot;{sum(1 for m in manifest_rows if m[&#x27;n_rows&#x27;]==0)} empty.&quot;)
+    print(f&quot;Total photos: {len(all_photo_files)}, referenced-and-matched: &quot;
+          f&quot;{sum(m[&#x27;n_photos_matched&#x27;] for m in manifest_rows)}, &quot;
+          f&quot;orphans matched to a run: {n_orphan_matched}, &quot;
+          f&quot;orphans unmatched: {n_orphan_unmatched}&quot;)
+    print(f&quot;Manifest: {manifest_path}&quot;)
+
+    if CORRUPTED_PHOTOS:
+        corrupt_log = os.path.join(OUT_DIR, &quot;_corrupted_photos.csv&quot;)
+        with open(corrupt_log, &quot;w&quot;, newline=&quot;&quot;) as f:
+            w = csv.writer(f)
+            w.writerow([&quot;original_photo&quot;, &quot;copied_to&quot;, &quot;size_bytes&quot;])
+            w.writerows(CORRUPTED_PHOTOS)
+        print(f&quot;WARNING: {len(CORRUPTED_PHOTOS)} photos were corrupted (0-byte, &quot;
+              f&quot;same power-loss pattern as the null-byte CSV rows) and could not &quot;
+              f&quot;be rotated -- copied through as-is. See {corrupt_log}&quot;)
+
+    if CORRUPTED_PHOTOS:
+        corrupt_log = os.path.join(OUT_DIR, &quot;_corrupted_photos.csv&quot;)
+        with open(corrupt_log, &quot;w&quot;, newline=&quot;&quot;) as f:
+            w = csv.writer(f)
+            w.writerow([&quot;original_photo&quot;, &quot;copied_to&quot;, &quot;size_bytes&quot;])
+            w.writerows(CORRUPTED_PHOTOS)
+        print(f&quot;WARNING: {len(CORRUPTED_PHOTOS)} photos were corrupted (0-byte, &quot;
+              f&quot;same power-loss pattern as the null-byte CSV rows) and could not &quot;
+              f&quot;be rotated -- copied through as-is. See {corrupt_log}&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</pre><h2>yatto_reconstruction_method.py</h2><p class=m>Rebuilds the Yatto route, where the GPS never got a fix, from eight surveyed waypoints and the photo and particle timings. The track is marked as estimated on the map. The file paths inside it point to the folder it was run in. <a href='yatto_reconstruction_method.py'>raw file</a></p><pre>#!/usr/bin/env python3
+&quot;&quot;&quot;
+Yatto GPS reconstruction v2 -- smooth curved path (not straight segments
+snapping at each waypoint), with the outbound and return tracks offset a
+few meters apart so they don&#x27;t overlap, and a deliberate concave-down bulge
+on the P3-&gt;P4 stretch (the longest, most diagonal segment mid-route).
+
+Geometry method:
+1. Convert the 8 user-provided waypoints to local flat meters (simple
+   equirectangular projection centered near the route).
+2. Fit a Catmull-Rom spline through them -- passes exactly through every
+   waypoint (so the route still hits the real, surveyed points) while
+   producing continuous, natural curvature instead of sharp corners.
+3. Add an explicit perpendicular &quot;bulge&quot; confined to the P3-&gt;P4 parameter
+   range: zero at both endpoints, peaking at the segment midpoint, curving
+   toward increasing latitude (a hill/arch shape -- concave DOWN in the
+   standard math sense: the curve bows upward relative to the straight
+   chord between P3 and P4, then comes back down to meet P4).
+4. Resample the resulting curve at fine (0.5 m) resolution to build an
+   accurate arc-length parameterization for time-distance interpolation.
+5. Build TWO versions of this curve, offset a small fixed distance (2.5 m)
+   to opposite sides perpendicular to the local direction of travel: one
+   for the outbound leg, one for the return leg, so they read as two
+   distinct, slightly separated tracks rather than one retraced line.
+
+The timing/phase anchors (PM jump at 390s, P8 photos at 600s/670s, full
+walk ending at 970s) are unchanged from v1 -- only the underlying path
+geometry changed. See reconstruct_yatto.py (v1) for the anchor reasoning.
+&quot;&quot;&quot;
+import csv
+import math
+
+RAW_CSV = &quot;/home/claude/work/realdata/workingdataset/yatto-run_2026-06-26T16-21-50_CM/run_2026-06-26T16-21-50_CM.csv&quot;
+OUT_CSV = &quot;/home/claude/work/realdata/workingdataset/yatto-run_2026-06-26T16-21-50_CM/yatto_reconstructed_track.csv&quot;
+PREVIEW_PNG = &quot;/home/claude/work/yatto_track_preview.png&quot;
+
+WAYPOINTS_LATLON = [
+    (4.146150, 9.563744),  # P1 start
+    (4.146214, 9.563544),  # P2
+    (4.146294, 9.563986),  # P3
+    (4.146222, 9.565267),  # P4
+    (4.146475, 9.565597),  # P5
+    (4.146703, 9.565764),  # P6  -- edge of quiet zone
+    (4.147400, 9.565803),  # P7
+    (4.147528, 9.565878),  # P8  -- busy road, outermost point / turnaround
+]
+
+T_ROAD_TRANSITION = 390
+T_AT_P8 = 635
+T_END = 970
+
+LAT0, LON0 = WAYPOINTS_LATLON[0]
+M_PER_DEG_LAT = 111320.0
+M_PER_DEG_LON = 111320.0 * math.cos(math.radians(LAT0))
+
+
+def latlon_to_xy(lat, lon):
+    x = (lon - LON0) * M_PER_DEG_LON
+    y = (lat - LAT0) * M_PER_DEG_LAT
+    return x, y
+
+
+def xy_to_latlon(x, y):
+    lon = LON0 + x / M_PER_DEG_LON
+    lat = LAT0 + y / M_PER_DEG_LAT
+    return lat, lon
+
+
+WPTS_XY = [latlon_to_xy(lat, lon) for lat, lon in WAYPOINTS_LATLON]
+
+
+def catmull_rom_point(p0, p1, p2, p3, t):
+    &quot;&quot;&quot;Standard centripetal-ish (uniform) Catmull-Rom, t in [0,1] from p1 to p2.&quot;&quot;&quot;
+    t2 = t * t
+    t3 = t2 * t
+    x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t
+               + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2
+               + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3)
+    y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t
+               + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2
+               + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+    return x, y
+
+
+def build_smooth_curve(waypoints_xy, samples_per_segment=40):
+    &quot;&quot;&quot;Catmull-Rom through all waypoints, with phantom endpoints so the
+    curve still passes exactly through P1 and P8 (no endpoint droop).&quot;&quot;&quot;
+    pts = [waypoints_xy[0]] + list(waypoints_xy) + [waypoints_xy[-1]]
+    curve = []
+    n_segments = len(waypoints_xy) - 1
+    for seg in range(n_segments):
+        p0, p1, p2, p3 = pts[seg], pts[seg + 1], pts[seg + 2], pts[seg + 3]
+        for s in range(samples_per_segment):
+            t = s / samples_per_segment
+            curve.append((catmull_rom_point(p0, p1, p2, p3, t), seg, t))
+    curve.append((waypoints_xy[-1], n_segments - 1, 1.0))
+    return curve  # list of ((x,y), source_segment_index, t_within_segment)
+
+
+def add_p3_p4_bulge(curve, bulge_m=6.0):
+    &quot;&quot;&quot;P3=index2, P4=index3 -&gt; source_segment index 2 (0-based: seg0=P1-P2,
+    seg1=P2-P3, seg2=P3-P4). Add a perpendicular bulge, zero at both ends
+    of that segment, peaking at its midpoint, offset toward +y (north) to
+    create a concave-down (arch/hill) shape relative to the straight P3-P4
+    chord.&quot;&quot;&quot;
+    out = []
+    for (x, y), seg, t in curve:
+        if seg == 2:  # the P3-&gt;P4 segment
+            bulge = bulge_m * math.sin(math.pi * t)  # 0 at t=0 and t=1, peak at t=0.5
+            y = y + bulge
+        out.append((x, y))
+    return out
+
+
+def resample_arclength(points_xy, step_m=0.5):
+    &quot;&quot;&quot;Return (resampled_points, cumdist) at ~step_m spacing.&quot;&quot;&quot;
+    cum = [0.0]
+    for i in range(1, len(points_xy)):
+        d = math.hypot(points_xy[i][0] - points_xy[i - 1][0], points_xy[i][1] - points_xy[i - 1][1])
+        cum.append(cum[-1] + d)
+    total = cum[-1]
+    n_out = max(2, int(total / step_m))
+    targets = [total * i / (n_out - 1) for i in range(n_out)]
+    out_pts = []
+    j = 0
+    for target in targets:
+        while j &lt; len(cum) - 2 and cum[j + 1] &lt; target:
+            j += 1
+        seg_len = cum[j + 1] - cum[j]
+        frac = 0.0 if seg_len == 0 else (target - cum[j]) / seg_len
+        x = points_xy[j][0] + frac * (points_xy[j + 1][0] - points_xy[j][0])
+        y = points_xy[j][1] + frac * (points_xy[j + 1][1] - points_xy[j][1])
+        out_pts.append((x, y))
+    new_cum = [0.0]
+    for i in range(1, len(out_pts)):
+        d = math.hypot(out_pts[i][0] - out_pts[i - 1][0], out_pts[i][1] - out_pts[i - 1][1])
+        new_cum.append(new_cum[-1] + d)
+    return out_pts, new_cum
+
+
+def offset_perpendicular(points_xy, offset_m):
+    &quot;&quot;&quot;Offset a polyline sideways by offset_m (positive = one side,
+    negative = the other), using the local tangent direction at each point.&quot;&quot;&quot;
+    out = []
+    n = len(points_xy)
+    for i in range(n):
+        if i == 0:
+            dx = points_xy[1][0] - points_xy[0][0]
+            dy = points_xy[1][1] - points_xy[0][1]
+        elif i == n - 1:
+            dx = points_xy[i][0] - points_xy[i - 1][0]
+            dy = points_xy[i][1] - points_xy[i - 1][1]
+        else:
+            dx = points_xy[i + 1][0] - points_xy[i - 1][0]
+            dy = points_xy[i + 1][1] - points_xy[i - 1][1]
+        length = math.hypot(dx, dy)
+        if length == 0:
+            perp = (0, 0)
+        else:
+            perp = (-dy / length, dx / length)  # rotate tangent 90 degrees
+        x, y = points_xy[i]
+        out.append((x + perp[0] * offset_m, y + perp[1] * offset_m))
+    return out
+
+
+def interpolate_along(points_xy, cumdist, target_dist):
+    target_dist = max(0.0, min(target_dist, cumdist[-1]))
+    lo, hi = 0, len(cumdist) - 1
+    while lo &lt; hi - 1:
+        mid = (lo + hi) // 2
+        if cumdist[mid] &lt; target_dist:
+            lo = mid
+        else:
+            hi = mid
+    seg_len = cumdist[hi] - cumdist[lo]
+    frac = 0.0 if seg_len == 0 else (target_dist - cumdist[lo]) / seg_len
+    x = points_xy[lo][0] + frac * (points_xy[hi][0] - points_xy[lo][0])
+    y = points_xy[lo][1] + frac * (points_xy[hi][1] - points_xy[lo][1])
+    return x, y
+
+
+# ---- build base smooth curve (center-line) with the P3-P4 bulge ----
+raw_curve = build_smooth_curve(WPTS_XY, samples_per_segment=40)
+bulged_curve_xy = add_p3_p4_bulge(raw_curve, bulge_m=6.0)
+centerline_pts, centerline_cum = resample_arclength(bulged_curve_xy, step_m=0.5)
+
+# outbound track: offset slightly to one side; return track: offset to the other
+OFFSET_M = 2.5
+outbound_pts = offset_perpendicular(centerline_pts, +OFFSET_M)
+return_pts_forward_order = offset_perpendicular(centerline_pts, -OFFSET_M)
+return_pts = list(reversed(return_pts_forward_order))  # P8 -&gt; P1 direction
+
+outbound_cum = centerline_cum  # arc length unaffected meaningfully by small constant offset
+return_cum = list(reversed([centerline_cum[-1] - c for c in centerline_cum]))
+
+# recompute P6 boundary distance along the (now curved) outbound path:
+# P6 is waypoint index 5 -&gt; its arc-length position on the ORIGINAL (unoffset)
+# centerline is what matters for the phase boundary
+p6_target_xy = WPTS_XY[5]
+best_i, best_d = 0, float(&quot;inf&quot;)
+for i, (x, y) in enumerate(centerline_pts):
+    d = math.hypot(x - p6_target_xy[0], y - p6_target_xy[1])
+    if d &lt; best_d:
+        best_d, best_i = d, i
+P6_CUMDIST = centerline_cum[best_i]
+TOTAL_DIST = centerline_cum[-1]
+
+
+def reconstruct_row(t_seconds):
+    if t_seconds &lt;= T_ROAD_TRANSITION:
+        phase = &quot;1_outbound_quiet_zone&quot;
+        frac = t_seconds / T_ROAD_TRANSITION if T_ROAD_TRANSITION else 0
+        target_dist = frac * P6_CUMDIST
+        x, y = interpolate_along(outbound_pts, outbound_cum, target_dist)
+        conf = &quot;PATH geometry: LOW (user waypoints, smoothed). TIMING: LOW (PM baseline anchor)&quot;
+    elif t_seconds &lt;= T_AT_P8:
+        phase = &quot;2_outbound_road_arrival_lingering&quot;
+        frac = (t_seconds - T_ROAD_TRANSITION) / (T_AT_P8 - T_ROAD_TRANSITION)
+        target_dist = P6_CUMDIST + frac * (TOTAL_DIST - P6_CUMDIST)
+        x, y = interpolate_along(outbound_pts, outbound_cum, target_dist)
+        conf = &quot;PATH geometry: LOW (user waypoints, smoothed). TIMING: MEDIUM (PM jump + two P8 photos bound this window)&quot;
+    else:
+        phase = &quot;3_return_single_segment&quot;
+        frac = (t_seconds - T_AT_P8) / (T_END - T_AT_P8)
+        target_dist = frac * TOTAL_DIST
+        x, y = interpolate_along(return_pts, return_cum, target_dist)
+        conf = &quot;PATH geometry: LOW (same known street, confirmed backtrack, offset ~2.5m for visual clarity). TIMING: MEDIUM (single constant-pace segment)&quot;
+    lat, lon = xy_to_latlon(x, y)
+    return lat, lon, phase, conf
+
+
+with open(RAW_CSV, newline=&quot;&quot;) as f:
+    raw_rows = list(csv.DictReader(f))
+
+out_rows = []
+for i, r in enumerate(raw_rows):
+    t = i * 10
+    lat, lon, phase, conf = reconstruct_row(t)
+    out_rows.append({
+        &quot;timestamp&quot;: r[&quot;timestamp&quot;],
+        &quot;reconstructed_lat&quot;: round(lat, 7),
+        &quot;reconstructed_lon&quot;: round(lon, 7),
+        &quot;reconstruction_phase&quot;: phase,
+        &quot;path_and_timing_confidence&quot;: conf,
+        &quot;is_estimated_track&quot;: True,
+    })
+
+with open(OUT_CSV, &quot;w&quot;, newline=&quot;&quot;) as f:
+    w = csv.DictWriter(f, fieldnames=[
+        &quot;timestamp&quot;, &quot;reconstructed_lat&quot;, &quot;reconstructed_lon&quot;,
+        &quot;reconstruction_phase&quot;, &quot;path_and_timing_confidence&quot;, &quot;is_estimated_track&quot;,
+    ])
+    w.writeheader()
+    w.writerows(out_rows)
+
+print(f&quot;Wrote {len(out_rows)} rows to {OUT_CSV}&quot;)
+print(f&quot;Total centerline distance: {TOTAL_DIST:.1f} m (straight-waypoint total was 387.4 m)&quot;)
+
+# ---- preview plot ----
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(7, 9))
+wx = [p[0] for p in WPTS_XY]
+wy = [p[1] for p in WPTS_XY]
+ax.plot(wx, wy, &quot;ko&quot;, markersize=5, label=&quot;Original waypoints&quot;, zorder=5)
+for i, (x, y) in enumerate(WPTS_XY):
+    ax.annotate(f&quot;P{i+1}&quot;, (x, y), textcoords=&quot;offset points&quot;, xytext=(6, 6), fontsize=9)
+
+ox = [p[0] for p in outbound_pts]
+oy = [p[1] for p in outbound_pts]
+ax.plot(ox, oy, &quot;-&quot;, color=&quot;tab:blue&quot;, linewidth=1.5, label=&quot;Outbound (curved, offset)&quot;)
+
+rx = [p[0] for p in return_pts]
+ry = [p[1] for p in return_pts]
+ax.plot(rx, ry, &quot;-&quot;, color=&quot;tab:red&quot;, linewidth=1.5, label=&quot;Return (curved, offset)&quot;)
+
+ax.set_aspect(&quot;equal&quot;)
+ax.set_xlabel(&quot;meters east of P1&quot;)
+ax.set_ylabel(&quot;meters north of P1&quot;)
+ax.legend()
+ax.set_title(&quot;Yatto reconstructed track: smoothed, offset, P3-P4 bulge&quot;)
+plt.tight_layout()
+plt.savefig(PREVIEW_PNG, dpi=130)
+print(f&quot;Preview saved to {PREVIEW_PNG}&quot;)
+</pre><h2>place_souza.py</h2><p class=m>Souza also had no fix and only one known coordinate, so this does not reconstruct a route. It spreads the points along a 30 metre line around that coordinate so they can be told apart on the map, and labels them as not real movement. <a href='place_souza.py'>raw file</a></p><pre>#!/usr/bin/env python3
+&quot;&quot;&quot;
+Souza point placement -- deliberately NOT a reconstruction.
+
+Unlike Yatto, there is no route description, no waypoints, and no
+landmark evidence (no described turns, no photo-confirmed points) for
+Souza -- the user does not know how they moved during this walk. Per the
+user&#x27;s explicit instruction, this script does NOT attempt to infer real
+movement. It places all logged rows along a short, straight west-to-east
+line centered on the one known coordinate, evenly spaced by time, purely
+so the points are visually distinguishable on the map instead of stacking
+on a single pin. This carries NO positional claim beyond &quot;somewhere very
+close to this known coordinate&quot; -- every row is labeled accordingly.
+&quot;&quot;&quot;
+import csv
+import math
+
+RAW_CSV = &quot;/home/claude/work/realdata/workingdataset/souza-run_2026-06-26T16-51-42_CM/run_2026-06-26T16-51-42_CM.csv&quot;
+OUT_CSV = &quot;/home/claude/work/realdata/workingdataset/souza-run_2026-06-26T16-51-42_CM/souza_placed_points.csv&quot;
+
+# 4°14&#x27;24.99&quot;N 9°36&#x27;11.24&quot;E
+CENTER_LAT = 4 + 14/60 + 24.99/3600
+CENTER_LON = 9 + 36/60 + 11.24/3600
+
+TOTAL_SPAN_M = 30.0  # total west-to-east span of the line -- deliberately small/tight
+M_PER_DEG_LON = 111320.0 * math.cos(math.radians(CENTER_LAT))
+
+with open(RAW_CSV, newline=&quot;&quot;) as f:
+    rows = list(csv.DictReader(f))
+
+n = len(rows)
+out_rows = []
+for i, r in enumerate(rows):
+    frac = i / (n - 1) if n &gt; 1 else 0.0
+    offset_m = (frac - 0.5) * TOTAL_SPAN_M  # -15m (west) to +15m (east)
+    lon = CENTER_LON + offset_m / M_PER_DEG_LON
+    lat = CENTER_LAT
+    out_rows.append({
+        &quot;timestamp&quot;: r[&quot;timestamp&quot;],
+        &quot;placed_lat&quot;: round(lat, 7),
+        &quot;placed_lon&quot;: round(lon, 7),
+        &quot;placement_method&quot;: &quot;NOT_A_RECONSTRUCTION_straight_line_for_visualization_only&quot;,
+        &quot;path_and_timing_confidence&quot;: &quot;PATH: UNKNOWN -- no route/waypoint evidence exists for this run. &quot;
+                                       &quot;Points are spread on an arbitrary straight west-to-east line, tightly &quot;
+                                       f&quot;centered (+/-{TOTAL_SPAN_M/2:.0f}m) on the one known coordinate, purely &quot;
+                                       &quot;so rows are visually distinguishable. Do not read position/direction &quot;
+                                       &quot;of any individual point as real movement -- only the aggregate location &quot;
+                                       &quot;(near this coordinate) is meaningful.&quot;,
+        &quot;is_estimated_track&quot;: True,
+    })
+
+with open(OUT_CSV, &quot;w&quot;, newline=&quot;&quot;) as f:
+    w = csv.DictWriter(f, fieldnames=[
+        &quot;timestamp&quot;, &quot;placed_lat&quot;, &quot;placed_lon&quot;, &quot;placement_method&quot;,
+        &quot;path_and_timing_confidence&quot;, &quot;is_estimated_track&quot;,
+    ])
+    w.writeheader()
+    w.writerows(out_rows)
+
+print(f&quot;Wrote {len(out_rows)} rows to {OUT_CSV}&quot;)
+print(f&quot;Center: {CENTER_LAT:.6f}, {CENTER_LON:.6f}&quot;)
+print(f&quot;Span: {TOTAL_SPAN_M}m west-to-east&quot;)
+print(f&quot;First point: {out_rows[0][&#x27;placed_lat&#x27;]}, {out_rows[0][&#x27;placed_lon&#x27;]}&quot;)
+print(f&quot;Last point: {out_rows[-1][&#x27;placed_lat&#x27;]}, {out_rows[-1][&#x27;placed_lon&#x27;]}&quot;)
+</pre><h2>demo/demo.py</h2><p class=m>Runs the correction on the Mvan walk and draws a before and after chart. <a href='demo/demo.py'>raw file</a></p><pre>#!/usr/bin/env python3
+&quot;&quot;&quot;
+HATMOSPHERE correction demo.
+
+Runs the project&#x27;s real correction code (correct_data.py, unchanged) on one
+walk (Mvan, Yaounde, 2026-07-04) and shows raw vs corrected data.
+
+    python3 demo.py                     # uses the bundled Mvan run
+    python3 demo.py path/to/run.csv     # any raw run CSV from the hat
+
+Needs: Python 3.9+ and matplotlib (pip install matplotlib).
+Outputs: a summary in the terminal and demo_output.png next to this file.
+Nothing is overwritten; the raw CSV is only read.
+&quot;&quot;&quot;
+import csv
+import os
+import statistics
+import sys
+from datetime import datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import correct_data as cd  # the actual pipeline functions (import has no side effects)
+
+RAW = sys.argv[1] if len(sys.argv) &gt; 1 else os.path.join(HERE, &quot;mvan_raw.csv&quot;)
+PUBLISHED = os.path.join(HERE, &quot;mvan_published_analysis.csv&quot;)
+
+with open(RAW, newline=&quot;&quot;) as fh:
+    rows = list(csv.DictReader(fh))
+t0 = datetime.fromisoformat(rows[0][&quot;timestamp&quot;])
+minutes = [(datetime.fromisoformat(r[&quot;timestamp&quot;]) - t0).total_seconds() / 60 for r in rows]
+
+# ---- Where the walk actually starts -----------------------------------------
+# The hat warms up indoors before the walk, so the first stretch of every run is
+# not outdoor air. For the bundled Mvan run the hat went outside at row 248
+# (light jumps from about 130 lux to over 1,400 lux, 41 minutes in). For other
+# runs the first GPS fix is used. The logger&#x27;s own 5-minute warm-up is always skipped.
+WALK_START = {&quot;mvan_raw.csv&quot;: 248}
+def find_walk_start(rows, name):
+    if name in WALK_START:
+        return WALK_START[name]
+    for i, r in enumerate(rows):
+        if r.get(&quot;gps_fix&quot;) == &quot;1&quot;:
+            return i
+    return 0
+START = max(find_walk_start(rows, os.path.basename(RAW)), 30)
+
+# ---- 1. Particulate matter: humidity correction (EPA / Barkjohn 2021) -------
+pm = [cd.correct_pm(r) for r in rows]          # (pm2.5, pm1, pm10, ratio, flag)
+raw25 = [cd.f(r, &quot;pms_pm2_5&quot;) for r in rows]
+cor25 = [p[0] for p in pm]
+rh = [cd.f(r, &quot;bme280_rh_pct&quot;) for r in rows]
+
+# ---- 2. Gas sensor: rolling 15-minute baseline, relative response ----------
+gas = {}
+for label, col in cd.GAS_CHANNELS:
+    raw = [cd.f(r, col) for r in rows]
+    rel, _ = cd.compute_gas_relative(raw)
+    gas[label] = (raw, rel)
+
+# ---- Terminal summary -------------------------------------------------------
+def med(v): return statistics.median([x for x in v if x is not None])
+def walk(v): return v[START:]
+def head_tail(v, n=60):
+    v = [x for x in v if x is not None]
+    return statistics.median(v[:n]), statistics.median(v[-n:])
+
+print(f&quot;\nRun: {os.path.basename(RAW)}   rows: {len(rows)}   duration: {minutes[-1]:.0f} min&quot;)
+print(f&quot;Outdoor walk starts at row {START} ({minutes[START]:.0f} min in); the summary below uses only the walk &quot;
+      f&quot;({minutes[-1] - minutes[START]:.0f} min).\n&quot;)
+print(&quot;PARTICULATES (PMS5003 PM2.5, ug/m3)&quot;)
+print(f&quot;  median raw            {med(walk(raw25)):7.1f}&quot;)
+print(f&quot;  median corrected      {med(walk(cor25)):7.1f}   (corrected = 0.524*raw - 0.0862*RH + 5.75)&quot;)
+print(f&quot;  median humidity       {med(walk(rh)):7.1f} %  &lt;- high humidity makes the sensor over-read&quot;)
+print(f&quot;  rows flagged saturated (raw &gt; 500): {sum(1 for p in walk(pm) if p[4] and &#x27;SATURATED&#x27; in p[4])}&quot;)
+print(&quot;\nGAS (MiCS-6814, raw ADC counts; no absolute ppm is claimed; the sensor also drifts upward during the indoor warm-up, shown in grey on the chart)&quot;)
+for label, (raw, rel) in gas.items():
+    a, b = head_tail(walk(raw))
+    ra, rb = head_tail(walk(rel))
+    print(f&quot;  {label.upper():3s} raw counts, first vs last 60 walk rows: {a:6.0f} -&gt; {b:6.0f}  ({b/a:4.1f}x)&quot;
+          f&quot;   | vs rolling baseline: {ra:+5.1f}% -&gt; {rb:+5.1f}%&quot;)
+
+# ---- Check against the numbers that went into the published map -------------
+if RAW.endswith(&quot;mvan_raw.csv&quot;) and os.path.exists(PUBLISHED):
+    with open(PUBLISHED, newline=&quot;&quot;) as fh:
+        pub = list(csv.DictReader(fh))
+    ok = len(pub) == len(rows)
+    for i, p in enumerate(pub):
+        if not ok: break
+        if p[&quot;pm2_5_corrected_ugm3&quot;] and abs(float(p[&quot;pm2_5_corrected_ugm3&quot;]) - round(cor25[i], 2)) &gt; 1e-9: ok = False
+        for label in gas:
+            pv = p[f&quot;mics_{label}_relative_pct&quot;]
+            dv = gas[label][1][i]
+            if pv and dv is not None and abs(float(pv) - round(dv, 1)) &gt; 1e-9: ok = False
+    print(f&quot;\nMatches the analysis file used in the published map: {&#x27;YES&#x27; if ok else &#x27;NO&#x27;}&quot;)
+
+# ---- Chart ------------------------------------------------------------------
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+
+INK, MUTED, GRID = &quot;#0b0b0b&quot;, &quot;#52514e&quot;, &quot;#e6e5e0&quot;
+RAWC, CORC = &quot;#8c8b86&quot;, &quot;#2a78d6&quot;
+plt.rcParams.update({&quot;font.family&quot;: &quot;DejaVu Sans&quot;, &quot;axes.edgecolor&quot;: GRID, &quot;axes.labelcolor&quot;: MUTED,
+                     &quot;xtick.color&quot;: MUTED, &quot;ytick.color&quot;: MUTED, &quot;axes.facecolor&quot;: &quot;#fcfcfb&quot;,
+                     &quot;figure.facecolor&quot;: &quot;#fcfcfb&quot;})
+
+def shade(ax, label=False):
+    ax.axvspan(0, minutes[START], color=GRID, alpha=0.7, lw=0)
+    if label:
+        ax.text(minutes[START] / 2, 0.45, &quot;indoor warm-up&quot;, transform=ax.get_xaxis_transform(), ha=&quot;center&quot;, va=&quot;center&quot;, fontsize=9, color=MUTED)
+
+def style(ax, title, ylabel):
+    ax.set_title(title, loc=&quot;left&quot;, fontsize=11, color=INK, fontweight=&quot;bold&quot;)
+    ax.set_ylabel(ylabel, fontsize=9)
+    ax.grid(axis=&quot;y&quot;, color=GRID, linewidth=0.8)
+    for s in (&quot;top&quot;, &quot;right&quot;): ax.spines[s].set_visible(False)
+    ax.tick_params(labelsize=8)
+
+fig = plt.figure(figsize=(11, 9))
+gs = fig.add_gridspec(3, 2, hspace=0.55, wspace=0.22)
+
+ax = fig.add_subplot(gs[0, :])
+shade(ax, label=True)
+ax.plot(minutes, raw25, color=RAWC, lw=1.2)
+ax.plot(minutes, cor25, color=CORC, lw=1.6)
+ax.axhline(500, color=MUTED, lw=0.8, ls=(0, (4, 3)))
+ax.text(minutes[-1], 505, &quot;sensor saturates above 500&quot;, ha=&quot;right&quot;, va=&quot;bottom&quot;, fontsize=8, color=MUTED)
+style(ax, &quot;PM2.5: raw vs humidity-corrected&quot;, &quot;µg/m³&quot;)
+ax.text(0.01, 0.92, &quot;raw sensor&quot;, transform=ax.transAxes, color=MUTED, fontsize=9, fontweight=&quot;bold&quot;)
+ax.text(0.01, 0.78, &quot;corrected&quot;, transform=ax.transAxes, color=CORC, fontsize=9, fontweight=&quot;bold&quot;)
+
+for r_i, (label, name) in enumerate([(&quot;co&quot;, &quot;CO&quot;), (&quot;no2&quot;, &quot;NO2&quot;)], start=1):
+    raw, rel = gas[label]
+    a1 = fig.add_subplot(gs[r_i, 0]); a2 = fig.add_subplot(gs[r_i, 1])
+    shade(a1)
+    a1.plot(minutes, raw, color=RAWC, lw=1.4)
+    style(a1, f&quot;{name}: raw sensor counts&quot;, &quot;ADC counts&quot;)
+    a2.plot(minutes, rel, color=CORC, lw=1.4)
+    a2.axhline(0, color=MUTED, lw=0.8)
+    shade(a2)
+    style(a2, f&quot;{name}: % change vs rolling 15-min baseline&quot;, &quot;% vs baseline&quot;)
+    if r_i == 2:
+        a1.set_xlabel(&quot;minutes since start&quot;, fontsize=9); a2.set_xlabel(&quot;minutes since start&quot;, fontsize=9)
+
+fig.suptitle(&quot;HATMOSPHERE correction demo, Mvan walk, Yaoundé&quot;, x=0.06, ha=&quot;left&quot;, fontsize=13,
+             color=INK, fontweight=&quot;bold&quot;, y=0.97)
+out = os.path.join(HERE, &quot;demo_output.png&quot;)
+fig.savefig(out, dpi=140, bbox_inches=&quot;tight&quot;)
+print(f&quot;\nChart saved: {out}\n&quot;)
+</pre><h2>demo output</h2><p class=m>Result of demo.py on the Mvan walk.</p><img src='demo/demo_output.png' alt='Demo output chart' style='max-width:100%;height:auto;background:#fff;'></main></body></html>

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acknowledgements, Methods and AI Usage</title>
+<style>
+:root{--bg:#fff;--fg:#111;--muted:#555;--card:#fff;--line:#cfcfcf;--accent:#0b4f9c;--code:#f3f3f3}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#111;--fg:#eee;--muted:#aaa;--card:#111;--line:#3a3a3a;--accent:#8ab8f0;--code:#1b1b1b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 Georgia,"Times New Roman",serif}
+main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
+h1{font-family:system-ui,-apple-system,sans-serif;font-size:1.6rem;font-weight:700;margin:0 0 8px}h2{font-family:system-ui,-apple-system,sans-serif;font-size:1.15rem;margin:36px 0 8px;border-top:1px solid var(--fg);padding-top:8px}
+p{margin:0 0 12px}ul{margin:0 0 12px;padding-left:20px}li{margin:0 0 6px}
+.m{color:var(--muted)}a{color:var(--accent)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.box{background:transparent;border:0;border-top:1px solid var(--fg);padding:14px 16px}
+.box h3{font-family:system-ui,-apple-system,sans-serif;margin:0 0 8px;font-size:1rem;color:var(--fg)}
+.box ul{margin:0;padding-left:18px}
+@media (max-width:640px){.cols{grid-template-columns:1fr}}
+</style>
+<style id="back-bar-css">
+#back-bar{position:fixed;top:0;left:0;right:0;z-index:2000;height:34px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#f2f2f2;border-bottom:1px solid #cfcfcf;font:600 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif}
+#back-bar a{color:#0b4f9c;text-decoration:none}#back-bar a:hover{text-decoration:underline}
+#back-bar span{color:#555;font-weight:500;font-size:12px;letter-spacing:.06em}
+#back-bar-spacer{height:34px}
+@media (prefers-color-scheme: dark){#back-bar.dk{background:#1a1a1a;border-bottom-color:#3a3a3a}#back-bar.dk a{color:#8ab8f0}#back-bar.dk span{color:#aaa}}
+@media print{#back-bar,#back-bar-spacer{display:none}}
+</style>
+</head>
+<body>
+<nav id="back-bar" class="dk" aria-label="Back to contents"><a href="../contents/">&larr; Contents</a><span>HATMOSPHERE</span></nav><div id="back-bar-spacer"></div>
+<main>
+<h1>Acknowledgements, methods and AI usage</h1>
+<p class="m">HATMOSPHERE: a pi device built around and attached to a hat, used to measure air quality on foot in Cameroon and Buffalo.</p>
+
+<h2>Acknowledgements</h2>
+<ul>
+<li><b>Dr. Nelson Tschonghongei</b> helped me in Yaoundé. He came with me on walks and documented them with photos and videos. He was in Cameroon working on linguistics research with my father on behalf of the University at Buffalo, the trip I came along on.</li>
+<li><b>Kulo Rene Domo Muh</b> accompanied us on the walks.</li>
+<li><b>Achuo Christopher Ikom</b> was our driver and host at Yatto.</li>
+<li><b>Formbeuwing Chinepoh Emmanuel</b> gave tech support at SIL Cameroon when I had difficulties with the GPS.</li>
+</ul>
+
+<h2>Methods</h2>
+<ul>
+<li><b>Collection:</b> I wore the device on foot, on a hat, in Buffalo and in Cameroon (Yaoundé, the Littoral Region including Souza, and Yatto near Bassa). It reads every sensor every 10 seconds and writes the readings to a CSV file. The camera takes a photo every minute for context, and the screen shows the status of each sensor.</li>
+<li><b>Location:</b> The GPS runs on GPIO 4 and 5. On the Souza and Yatto runs it never got a fix, so positions there are estimated from the points I recorded (eight waypoints at Yatto, one known point at Souza) and are marked that way on the map.</li>
+<li><b>Particulates:</b> PM2.5 from the PMS5003 is corrected for humidity with the EPA/Barkjohn (2021) equation: 0.524 × raw − 0.0862 × RH + 5.75.</li>
+<li><b>Gases:</b> The MiCS-6814 was powered from 3.3 V, not 5 V, so its readings show relative change and are not exact concentrations. Each gas channel is compared to a rolling 15 minute baseline.</li>
+<li><b>Statistics:</b> Only the outdoor part of each walk is counted. Time spent indoors warming up the device is left out.</li>
+<li><b>Mapping:</b> Maps were made in QGIS and exported to the web with qgis2web.</li>
+<li><b>Limits:</b> These are low-cost sensors that were not calibrated against a reference instrument, so the data is best for comparing places and moments, not for official air quality values.</li>
+</ul>
+
+<h2>AI usage</h2>
+<p>This project is my own idea, design, and build: the hardware, the measurements, the maps, the slideshow, and the writing. I used Claude, an AI assistant made by Anthropic, as a programming assistant. The code, webpages, and data analysis were human directed and written with AI, working only from files and descriptions I gave it.</p>
+
+<div class="cols">
+<div class="box">
+<h3>Done by me</h3>
+<ul>
+<li>The idea, every design choice, the parts choice, and the Cirkit wiring plan</li>
+<li>All of the building: soldering, wiring, and assembling the device on the hat, including repairs in Cameroon and the rebuilt screen</li>
+<li>Carrying and operating the device on every walk in Buffalo and Cameroon</li>
+<li>Marking the eight Yatto waypoints and the one known point at Souza</li>
+<li>All of the QGIS work: the maps, the layers, and the styling</li>
+<li>The walkthrough slideshow, apart from its charts and graphs, and the map images in the Read Before Opening guide</li>
+<li>The text of this site, including the project description, the acknowledgements, the guide, and the highlight descriptions</li>
+<li>Directing the software and checking the results against what I saw on the walks</li>
+</ul>
+</div>
+<div class="box">
+<h3>Done with Claude</h3>
+<ul>
+<li>Code and scripts: the Pi logger, the correction scripts, file organizing, and joining my waypoints into the Yatto track</li>
+<li>Setting up the webpages, the dashboard, and the code demo</li>
+<li>CSV edits, and placing the Souza readings from the point I gave it</li>
+<li>Data analysis: the highlight figures and usable charts and graphs from the data</li>
+</ul>
+</div>
+</div>
+
+<h2>Sources and tutorials</h2>
+<ul>
+<li>Barkjohn, K. K., Gantt, B., and Clements, A. L. (2021). "Development and application of a United States-wide correction for PM2.5 data collected with the PurpleAir sensor." Used for the PM2.5 correction equation.</li>
+<li>GIS &amp; RS Made Easy, QGIS Tutorial for Beginners series.</li>
+</ul>
+
+<h2>Software libraries</h2>
+<p>qgis2web, gpiozero, pyserial, pynmea2, sensirion-i2c-scd4x, smbus2, adafruit-circuitpython-ads1x15, adafruit-circuitpython-bme280, sounddevice, picamera2.</p>
+
+<h2>Hardware</h2>
+<ul>
+<li>Raspberry Pi Zero 2 WH</li>
+<li>Adafruit PowerBoost 1000C and Adafruit 4400 mAh 3.7 V LiPo battery</li>
+<li>PMS5003 particulate sensor</li>
+<li>SCD41 CO2 sensor</li>
+<li>MiCS-6814 gas sensor, read through an ADS1115 analog to digital converter</li>
+<li>BME280 pressure, temperature and humidity sensor</li>
+<li>LTR390 UV sensor</li>
+<li>ICS-43434 MEMS microphone</li>
+<li>GY-NEO6MV2 GPS module</li>
+<li>SSD1306 OLED display</li>
+<li>CP2102 USB to serial adapter, used for the PMS5003</li>
+<li>Zero Spy Camera, 120 degree</li>
+</ul>
+<p><a href="../wiring/">See the wiring</a> and <a href="../contents/">back to the contents</a>.</p>
+</main>
+</body>
+</html>

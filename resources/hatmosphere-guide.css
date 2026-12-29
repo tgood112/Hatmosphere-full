@@ -1,0 +1,49 @@
+/* Start-here panel, legend and example links for the HATMOSPHERE map.
+   Added on top of the qgis2web export; the export itself is untouched. */
+#hg-panel, #hg-legend, #hg-banner {
+  position: absolute; z-index: 5; background: rgba(255,255,255,0.96);
+  border: 1px solid #c9c9c9; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,.25);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #222;
+}
+#hg-panel { left: 8px; top: 98px; width: 300px; max-height: calc(100% - 174px); overflow: auto; }
+#hg-panel .hg-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid #e3e3e3; position: sticky; top: 0; background: #fff; }
+#hg-panel .hg-head { flex-wrap: wrap; }
+#hg-panel .hg-head b { flex: 1 1 100%; }
+#hg-panel .hg-head button { margin-left: auto; }
+#hg-panel .hg-head a { color: #1a5fb4; text-decoration: none; white-space: nowrap; }
+#hg-panel .hg-head button { border: 1px solid #bbb; background: #f4f4f4; border-radius: 4px; padding: 2px 8px; cursor: pointer; font: inherit; }
+#hg-panel .hg-body { padding: 8px 10px 10px; }
+#hg-panel p { margin: 0 0 8px; }
+#hg-panel label { display: block; margin: 0 0 6px; }
+#hg-panel select { width: 100%; padding: 4px; font: inherit; margin-top: 2px; }
+#hg-panel .hg-check { display: flex; gap: 6px; align-items: center; }
+#hg-panel h4 { margin: 10px 0 4px; font-size: 13px; }
+#hg-panel .hg-ex { display: block; width: 100%; text-align: left; margin: 0 0 4px; padding: 6px 8px; border: 1px solid #c4c4c4; background: #f7f7f7; border-radius: 4px; cursor: pointer; font: inherit; }
+#hg-panel .hg-ex:hover, #hg-panel .hg-ex.on { background: #e8f0fb; border-color: #1a5fb4; }
+#hg-panel .hg-note { background: #f1f6fd; border-left: 3px solid #1a5fb4; padding: 6px 8px; margin-top: 8px; }
+#hg-panel .hg-warn { background: #fff6e0; border-left: 3px solid #d89a00; padding: 6px 8px; margin: 0 0 8px; }
+#hg-panel.hg-closed .hg-body { display: none; }
+#hg-legend { right: 8px; bottom: 28px; max-width: 280px; max-height: 38vh; overflow: auto; padding: 8px 10px; }
+#hg-legend b { display: block; margin-bottom: 4px; }
+#hg-legend .hg-row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+#hg-legend .hg-row img { width: 14px; height: 14px; flex: none; }
+#hg-legend .hg-cap { margin-top: 6px; color: #555; font-size: 12px; }
+@media (max-width: 700px) {
+  #hg-panel { left: 8px; right: 8px; top: 152px; width: auto; max-height: 52vh; }
+  #hg-legend { left: 8px; right: 8px; max-width: none; max-height: 22vh; bottom: 24px; }
+}
+
+#hg-banner { left: 50%; transform: translateX(-50%); top: 42px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; padding: 6px 12px; max-width: min(720px, calc(100% - 340px)); }
+#hg-banner a { color: #1a5fb4; text-decoration: none; white-space: nowrap; }
+#hg-banner a:hover { text-decoration: underline; }
+@media (max-width: 700px) {
+  #hg-banner { left: 8px; right: 56px; transform: none; top: 42px; max-width: none; justify-content: flex-start; font-size: 12px; padding: 5px 8px; gap: 4px 10px; }
+  #hg-panel { top: 152px; }
+}
+
+body { box-sizing: border-box; padding-top: 34px; }
+#back-bar a { }
+
+#hg-panel .hg-check.hg-hl { background: #fff6d6; border: 1px solid #c9a227; padding: 6px 8px; font-weight: 600; margin-top: 8px; }
+#hg-panel .hg-photohint { background: #fff6d6; border: 1px solid #c9a227; border-top: 0; padding: 4px 8px 6px; font-size: 12px; color: #4a3d00; margin-bottom: 6px; }
+#hg-banner button { font: inherit; font-weight: 600; padding: 3px 10px; border: 1px solid #c9a227; background: #fff6d6; color: #4a3d00; cursor: pointer; white-space: nowrap; }

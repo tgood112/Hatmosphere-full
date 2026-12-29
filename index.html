@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="./resources/ol.css">
+        <link rel="stylesheet" href="resources/fontawesome-all.min.css">
+        <link href="resources/photon-geocoder-autocomplete.min.css" rel="stylesheet">
+        <link rel="stylesheet" href="./resources/ol-layerswitcher.css">
+        <link rel="stylesheet" href="./resources/qgis2web.css">
+        <link rel="stylesheet" href="./resources/hatmosphere-guide.css">
+        <style>
+        html, body {
+            background-color: #ffffff;
+        }
+        .ol-control > * {
+            background-color: #f8f8f8!important;
+            color: #444444!important;
+            border-radius: 0px;
+        }
+        .ol-attribution a, .gcd-gl-input::placeholder, .search-layer-input-search::placeholder {
+            color: #444444!important;
+        }
+        .search-layer-input-search {
+            background-color: #f8f8f8!important;
+        }
+        .ol-control > *:focus, .ol-control >*:hover {
+            background-color: rgba(248, 248, 248, 0.7)!important;
+        } 
+        .ol-control {
+            background-color: rgba(255,255,255,.4) !important;
+            padding: 2px !important;
+        } 
+        </style>
+
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title>HATMOSPHERE map</title>
+    <style id="back-bar-css">
+#back-bar{position:fixed;top:0;left:0;right:0;z-index:2000;height:34px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#f2f2f2;border-bottom:1px solid #cfcfcf;font:600 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif}
+#back-bar a{color:#0b4f9c;text-decoration:none}#back-bar a:hover{text-decoration:underline}
+#back-bar span{color:#555;font-weight:500;font-size:12px;letter-spacing:.06em}
+#back-bar-spacer{height:34px}
+@media (prefers-color-scheme: dark){#back-bar.dk{background:#1a1a1a;border-bottom-color:#3a3a3a}#back-bar.dk a{color:#8ab8f0}#back-bar.dk span{color:#aaa}}
+@media print{#back-bar,#back-bar-spacer{display:none}}
+</style>
+</head>
+    <body>
+<nav id="back-bar" aria-label="Back to contents"><a href="contents/">&larr; Contents</a><span><a href="highlights/" style="margin-right:14px;color:#0b4f9c;font-size:13px">Highlights</a>HATMOSPHERE</span></nav>
+        <div id="map">
+            <div id="popup" class="ol-popup">
+                <a href="#" id="popup-closer" class="ol-popup-closer"></a>
+                <div id="popup-content"></div>
+            </div>
+        </div>
+        <script src="resources/qgis2web_expressions.js"></script>
+        <script src="./resources/functions.js"></script>
+        <script src="./resources/ol.js"></script>
+        <script src="./resources/ol-layerswitcher.js"></script>
+        <script src="resources/photon-geocoder-autocomplete.min.js"></script>
+        <script src="resources/olms.js"></script>
+        <script src="layers/SILPath_1.js"></script><script src="layers/SILRawPM10_2.js"></script><script src="layers/SILRawPM25_3.js"></script><script src="layers/SILRawPM10_4.js"></script><script src="layers/SILRawCO_5.js"></script><script src="layers/SILRawNH3_6.js"></script><script src="layers/SILRawNO2_7.js"></script><script src="layers/SILRawCO2_8.js"></script><script src="layers/SILRawRelativeLoudness_9.js"></script><script src="layers/SILRawHumidity_10.js"></script><script src="layers/SILRawTemp_11.js"></script><script src="layers/SILRawLight_12.js"></script><script src="layers/SILPhotoPath_13.js"></script><script src="layers/EggertsvillePath_14.js"></script><script src="layers/EggertsvilleRawPM10_15.js"></script><script src="layers/EggertsvilleRawPM25_16.js"></script><script src="layers/EggertsvilleRawPM10_17.js"></script><script src="layers/EggertsvilleRawCO_18.js"></script><script src="layers/EggertsvilleRawNH3_19.js"></script><script src="layers/EggertsvilleRawNO2_20.js"></script><script src="layers/EggertsvilleRawCO2_21.js"></script><script src="layers/EggertsvilleRawRelativeLoudness_22.js"></script><script src="layers/EggertsvilleRawHumidity_23.js"></script><script src="layers/EggertsvilleRawTemp_24.js"></script><script src="layers/EggertsvilleRawLight_25.js"></script><script src="layers/EggertsvillePhotoPath_26.js"></script><script src="layers/TropicanaPath_27.js"></script><script src="layers/TropicanaRawPM10_28.js"></script><script src="layers/TropicanaRawPM25_29.js"></script><script src="layers/TropicanaRawPM10_30.js"></script><script src="layers/TropicanaRawCO_31.js"></script><script src="layers/TropicanaRawNH3_32.js"></script><script src="layers/TropicanaRawNO2_33.js"></script><script src="layers/TropicanaRawCO2_34.js"></script><script src="layers/TropicanaRawRelativeLoudness_35.js"></script><script src="layers/TropicanaRawHumidity_36.js"></script><script src="layers/TropicanaRawTemp_37.js"></script><script src="layers/TropicanaRawLight_38.js"></script><script src="layers/TropicanaPhotoPoints_39.js"></script><script src="layers/MvanPath_40.js"></script><script src="layers/MvanRawPM10_41.js"></script><script src="layers/MvanRawPM25_42.js"></script><script src="layers/MvanRawPM10_43.js"></script><script src="layers/MvanRawCO_44.js"></script><script src="layers/MvanRawNH3_45.js"></script><script src="layers/MvanRawNO2_46.js"></script><script src="layers/MvanRawCO2_47.js"></script><script src="layers/MvanRawRelativeLoudness_48.js"></script><script src="layers/MvanRawHumidity_49.js"></script><script src="layers/MvanRawTemp_50.js"></script><script src="layers/MvanRawLight_51.js"></script><script src="layers/MvanPhotoPoints_52.js"></script><script src="layers/SouzaPath_53.js"></script><script src="layers/SouzaRawPM10_54.js"></script><script src="layers/SouzaRawPM25_55.js"></script><script src="layers/SouzaRawPM10_56.js"></script><script src="layers/SouzaRawCO_57.js"></script><script src="layers/SouzaRawNH3_58.js"></script><script src="layers/SouzaRawNO2_59.js"></script><script src="layers/SouzaRawCO2_60.js"></script><script src="layers/SouzaRawRelativeLoudness_61.js"></script><script src="layers/SouzaRawHumidity_62.js"></script><script src="layers/SouzaRawTemp_63.js"></script><script src="layers/SouzaRawLight_64.js"></script><script src="layers/SouzaPhotoPath_65.js"></script><script src="layers/YattoPath_66.js"></script><script src="layers/YattoRawPM10_67.js"></script><script src="layers/YattoRawPM25_68.js"></script><script src="layers/YattoRawPM10_69.js"></script><script src="layers/YattoRawCO_70.js"></script><script src="layers/YattoRawNH3_71.js"></script><script src="layers/YattoRawNO2_72.js"></script><script src="layers/YattoRawCO2_73.js"></script><script src="layers/YattoRawRelativeLoudness_74.js"></script><script src="layers/YattoRawHumidity_75.js"></script><script src="layers/YattoRawTemp_76.js"></script><script src="layers/YattoRawLight_77.js"></script><script src="layers/YattoPhotoPoints_78.js"></script>
+        <script src="styles/SILPath_1_style.js"></script><script src="styles/SILRawPM10_2_style.js"></script><script src="styles/SILRawPM25_3_style.js"></script><script src="styles/SILRawPM10_4_style.js"></script><script src="styles/SILRawCO_5_style.js"></script><script src="styles/SILRawNH3_6_style.js"></script><script src="styles/SILRawNO2_7_style.js"></script><script src="styles/SILRawCO2_8_style.js"></script><script src="styles/SILRawRelativeLoudness_9_style.js"></script><script src="styles/SILRawHumidity_10_style.js"></script><script src="styles/SILRawTemp_11_style.js"></script><script src="styles/SILRawLight_12_style.js"></script><script src="styles/SILPhotoPath_13_style.js"></script><script src="styles/EggertsvillePath_14_style.js"></script><script src="styles/EggertsvilleRawPM10_15_style.js"></script><script src="styles/EggertsvilleRawPM25_16_style.js"></script><script src="styles/EggertsvilleRawPM10_17_style.js"></script><script src="styles/EggertsvilleRawCO_18_style.js"></script><script src="styles/EggertsvilleRawNH3_19_style.js"></script><script src="styles/EggertsvilleRawNO2_20_style.js"></script><script src="styles/EggertsvilleRawCO2_21_style.js"></script><script src="styles/EggertsvilleRawRelativeLoudness_22_style.js"></script><script src="styles/EggertsvilleRawHumidity_23_style.js"></script><script src="styles/EggertsvilleRawTemp_24_style.js"></script><script src="styles/EggertsvilleRawLight_25_style.js"></script><script src="styles/EggertsvillePhotoPath_26_style.js"></script><script src="styles/TropicanaPath_27_style.js"></script><script src="styles/TropicanaRawPM10_28_style.js"></script><script src="styles/TropicanaRawPM25_29_style.js"></script><script src="styles/TropicanaRawPM10_30_style.js"></script><script src="styles/TropicanaRawCO_31_style.js"></script><script src="styles/TropicanaRawNH3_32_style.js"></script><script src="styles/TropicanaRawNO2_33_style.js"></script><script src="styles/TropicanaRawCO2_34_style.js"></script><script src="styles/TropicanaRawRelativeLoudness_35_style.js"></script><script src="styles/TropicanaRawHumidity_36_style.js"></script><script src="styles/TropicanaRawTemp_37_style.js"></script><script src="styles/TropicanaRawLight_38_style.js"></script><script src="styles/TropicanaPhotoPoints_39_style.js"></script><script src="styles/MvanPath_40_style.js"></script><script src="styles/MvanRawPM10_41_style.js"></script><script src="styles/MvanRawPM25_42_style.js"></script><script src="styles/MvanRawPM10_43_style.js"></script><script src="styles/MvanRawCO_44_style.js"></script><script src="styles/MvanRawNH3_45_style.js"></script><script src="styles/MvanRawNO2_46_style.js"></script><script src="styles/MvanRawCO2_47_style.js"></script><script src="styles/MvanRawRelativeLoudness_48_style.js"></script><script src="styles/MvanRawHumidity_49_style.js"></script><script src="styles/MvanRawTemp_50_style.js"></script><script src="styles/MvanRawLight_51_style.js"></script><script src="styles/MvanPhotoPoints_52_style.js"></script><script src="styles/SouzaPath_53_style.js"></script><script src="styles/SouzaRawPM10_54_style.js"></script><script src="styles/SouzaRawPM25_55_style.js"></script><script src="styles/SouzaRawPM10_56_style.js"></script><script src="styles/SouzaRawCO_57_style.js"></script><script src="styles/SouzaRawNH3_58_style.js"></script><script src="styles/SouzaRawNO2_59_style.js"></script><script src="styles/SouzaRawCO2_60_style.js"></script><script src="styles/SouzaRawRelativeLoudness_61_style.js"></script><script src="styles/SouzaRawHumidity_62_style.js"></script><script src="styles/SouzaRawTemp_63_style.js"></script><script src="styles/SouzaRawLight_64_style.js"></script><script src="styles/SouzaPhotoPath_65_style.js"></script><script src="styles/YattoPath_66_style.js"></script><script src="styles/YattoRawPM10_67_style.js"></script><script src="styles/YattoRawPM25_68_style.js"></script><script src="styles/YattoRawPM10_69_style.js"></script><script src="styles/YattoRawCO_70_style.js"></script><script src="styles/YattoRawNH3_71_style.js"></script><script src="styles/YattoRawNO2_72_style.js"></script><script src="styles/YattoRawCO2_73_style.js"></script><script src="styles/YattoRawRelativeLoudness_74_style.js"></script><script src="styles/YattoRawHumidity_75_style.js"></script><script src="styles/YattoRawTemp_76_style.js"></script><script src="styles/YattoRawLight_77_style.js"></script><script src="styles/YattoPhotoPoints_78_style.js"></script>
+        <script src="./layers/layers.js" type="text/javascript"></script> 
+        <script src="./resources/Autolinker.min.js"></script>
+        <script src="./resources/qgis2web.js"></script>
+        <script src="./resources/hatmosphere-guide.js"></script>        
+    </body>
+</html>

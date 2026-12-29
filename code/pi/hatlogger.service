@@ -1,0 +1,64 @@
+# hatlogger.service — Hatmosphere air quality hat logger
+#
+# INSTALL (run once, on the Pi over SSH):
+#
+#   sudo cp /home/tgood112/hatlogger.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable hatlogger
+#   sudo systemctl start hatlogger
+#
+# MANAGE:
+#   sudo systemctl status hatlogger        # live status
+#   sudo journalctl -u hatlogger -f        # systemd journal (live)
+#   tail -f /home/tgood112/hat_data/service.log   # script's own log (readable on SD card)
+#   sudo systemctl stop hatlogger          # stop without disabling
+#   sudo systemctl disable hatlogger       # stop AND don't run on next boot
+
+[Unit]
+Description=Hatmosphere Air Quality Hat Logger
+# Start after the full multi-user runlevel — USB, I2C, ALSA, and GPIO
+# are all up by this point. The ExecStartPre sleep adds extra margin.
+After=multi-user.target
+# Do not cap restart attempts — we want this to keep retrying indefinitely
+# even if the sensor causes rapid failures on startup.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=tgood112
+WorkingDirectory=/home/tgood112
+
+# Step 1: ensure the data directory exists before systemd tries to write logs there
+ExecStartPre=/bin/mkdir -p /home/tgood112/hat_data
+
+# Step 2: 25-second boot delay.
+# Gives time for: USB CP2102 adapter to enumerate (/dev/ttyUSB0),
+# ALSA ICS-43434 mic (card 1) to register, I2C bus and camera to be ready.
+# Without this, the script starts before /dev/ttyUSB0 appears and logs PMS as FAIL
+# for the entire run.
+ExecStartPre=/bin/sleep 25
+
+# Point directly at the venv Python binary — this gives it access to all
+# pip-installed libraries without needing `source activate`.
+# Never use the system Python here; it lacks the sensor libraries.
+ExecStart=/home/tgood112/hat-env/bin/python3 /home/tgood112/hat_logger.py
+
+# Restart on any exit (crash, OOM, unhandled exception).
+# RestartSec gives the hardware a moment to settle between attempts.
+Restart=always
+RestartSec=10
+
+# Disable Python's output buffering so log lines appear in service.log
+# immediately rather than being held in a buffer until the process exits.
+Environment=PYTHONUNBUFFERED=1
+
+# Append both stdout (Python logging) and stderr (tracebacks, import errors)
+# to a single file on the SD card. Use `append:` so restarts don't truncate
+# the log — each run's output accumulates in the same file.
+# Read it after a field session by ejecting the SD card; no SSH needed.
+StandardOutput=append:/home/tgood112/hat_data/service.log
+StandardError=append:/home/tgood112/hat_data/service.log
+
+[Install]
+# Start automatically at every normal boot (multi-user runlevel).
+WantedBy=multi-user.target
