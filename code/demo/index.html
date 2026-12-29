@@ -46,65 +46,42 @@ svg{width:100%;height:auto;display:block}svg text{font-size:11px;fill:var(--mute
 svg .ttl{font-weight:700;fill:var(--fg);font-size:12.5px}svg .ax{stroke:var(--line)}svg .band{fill:var(--band)}
 svg .raw{fill:none;stroke:var(--raw);stroke-width:1.4}svg .cor{fill:none;stroke:var(--cor);stroke-width:1.7}
 .files li{margin:4px 0}
-.legend{display:flex;flex-wrap:wrap;gap:8px 10px;margin:14px 0 4px;font-size:.92rem}
-.chip{display:inline-block;padding:3px 10px;border:2px solid;font-weight:700}
-.chip.raw,.tag.raw{color:var(--rawc);background:var(--rawbg);border-color:var(--rawc)}
-.chip.calc,.tag.calc{color:var(--calc);background:var(--calcbg);border-color:var(--calc)}
-.chip.file,.tag.file{color:var(--filec);background:var(--filebg);border-color:var(--filec)}
-.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:8px;align-items:stretch;margin:12px 0 4px}
-.arrow{align-self:center;font-size:1.6rem;color:var(--muted)}
-.cell{border:2px solid;padding:10px 12px;min-width:0}
-.cell.raw{border-color:var(--rawc);background:var(--rawbg)}.cell.calc{border-color:var(--calc);background:var(--calcbg)}.cell.file{border-color:var(--filec);background:var(--filebg)}
-.tag{display:block;font-weight:700;font-size:.82rem;letter-spacing:.04em;text-transform:uppercase;margin:-10px -12px 10px;padding:4px 12px;border:0;border-bottom:2px solid}
-.cell .big{font-size:1.9rem;font-weight:700;line-height:1.15;margin:8px 0 2px}
-.cell.calc .big{color:var(--calc)}.cell.file .big{color:var(--filec)}
-.cell label{display:block;margin:0 0 8px}.cell input[type=number]{width:100%;max-width:9em}
-.cell #calc{font-size:.84rem}
-.badge{display:inline-block;padding:2px 10px;font-weight:700;border:2px solid}
-.badge.ok{color:var(--ok);background:var(--okbg);border-color:var(--ok)}.badge.bad{color:var(--bad);border-color:var(--bad)}
-.rawline{overflow-wrap:anywhere;white-space:normal;font-size:.8rem}
-th.c-raw{color:var(--rawc);background:var(--rawbg);border-bottom-color:var(--rawc)}th.c-here{color:var(--calc);background:var(--calcbg);border-bottom-color:var(--calc)}th.c-file{color:var(--filec);background:var(--filebg);border-bottom-color:var(--filec)}
-td.c-raw{background:var(--rawbg)}td.c-here{background:var(--calcbg)}td.c-file{background:var(--filebg)}
-td.c-raw,td.c-here,td.c-file,th.c-raw,th.c-here,th.c-file{padding-left:8px;padding-right:8px}
-.num{display:inline-block;min-width:1.7em;height:1.7em;line-height:1.7em;text-align:center;background:var(--fg);color:var(--bg);font-size:.95rem;margin-right:8px}
-@media (max-width:760px){.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}}.panel{border:2px solid var(--fg);padding:16px 18px;margin:22px 0}.panel h2{border:0;margin:0 0 10px;padding:0;font-size:1.2rem}.panel h3{margin:16px 0 6px}.rawline{background:var(--code);border:1px solid var(--line);padding:8px 10px;margin:0;}details.more{border-top:1px solid var(--line);padding:10px 0 2px;margin:0}details.more>summary{font-weight:700;color:var(--fg);margin-bottom:10px}#rand{font-weight:700}
+.c-raw{color:var(--rawc)}.c-here{color:var(--calc)}.c-file{color:var(--filec)}
+table.reading{table-layout:fixed;margin:8px 0 6px}table.reading td,table.reading th{vertical-align:middle}
+table.reading input[type=number]{width:100%;max-width:7.5em;text-align:right}
+table.reading td.src{font-size:.9rem;overflow-wrap:anywhere}
+table.reading tr.big td.n,table.reading tr.big td:first-child{font-size:1.1rem;font-weight:700}table.reading td,table.reading th{height:3.1em}table.reading th{height:auto}
+.ctl{margin:0 0 12px}table.reading .k1{width:33%}table.reading .k2{width:17%}table.reading .k3{width:50%}@media (max-width:600px){table.reading .k1{width:28%}table.reading .k2{width:27%}table.reading .k3{width:45%}table.reading input[type=number]{max-width:100%}}
 </style></head><body>
 <nav id="back-bar" aria-label="Back to contents"><a href="../../contents/">&larr; Contents</a><span>HATMOSPHERE</span></nav><div id="back-bar-spacer"></div>
 <main>
 <p class="crumbs"><a href="../">&larr; Code</a><a href="https://github.com/tgood112/Hatmosphere-full/tree/main/code/demo">Demo files on GitHub</a></p>
 
 <h1>Correction demo</h1>
-<p class="lead">The hat's particle sensor reads too high in humid air. This page applies the project's correction to real readings from one walk, in your browser. Pick a reading, then change a number and watch the answer change.</p>
+<p class="lead">The hat's particle sensor reads high in humid air, so the project corrects it before mapping. This page recalculates that correction from the raw data file and compares the result with the published file the map was built from. In the tables, <span class="c-raw">orange</span> is from the hat's data file, <span class="c-here">blue</span> is calculated on this page, and <span class="c-file">purple</span> is from the published file.</p>
 <noscript><p class="bad"><b>This page needs JavaScript to run the calculation.</b> The Python version in <a href="demo.py">demo.py</a> does the same thing without it.</p></noscript>
 <div class="status" id="status"><b>Loading the Mvan walk&hellip;</b></div>
 
-<div class="legend"><span class="chip raw">Orange: from the hat</span><span class="chip calc">Blue: calculated on this page</span><span class="chip file">Purple: from the published file</span></div>
+<h2>One reading<small id="readinfo">&nbsp;</small></h2>
+<p class="ctl"><button id="rand" type="button">Random reading</button> &nbsp; Reading number <input type="number" id="rn" min="1" value="400"> <button id="load" type="button">Load</button> <span class="m" id="rnrange"></span></p>
+<table class="reading">
+<colgroup><col class="k1"><col class="k2"><col class="k3"></colgroup>
+<tr><th>Quantity</th><th class="n">Value</th><th>Where it comes from</th></tr>
+<tr><td>Raw PM2.5 (&micro;g/m&sup3;)</td><td class="n"><input type="number" id="in_raw" step="any" aria-label="Raw PM2.5"></td><td class="src c-raw" id="src_raw"></td></tr>
+<tr><td>Humidity (%)</td><td class="n"><input type="number" id="in_rh" step="any" aria-label="Humidity"></td><td class="src c-raw" id="src_rh"></td></tr>
+<tr class="big"><td class="c-here">Corrected PM2.5, calculated here</td><td class="n c-here" id="val_here"></td><td class="src c-here" id="src_here"></td></tr>
+<tr class="big"><td class="c-file">Corrected PM2.5, published file</td><td class="n c-file" id="val_file"></td><td class="src c-file" id="src_file"></td></tr>
+<tr><td>Difference</td><td class="n" id="val_diff"></td><td class="src" id="src_diff"></td></tr>
+</table>
+<p class="m" style="margin:0 0 6px">The two raw values can be edited, and the calculated row updates.</p>
 
-<div class="panel">
-<h2><span class="num">1</span>Take a real reading</h2>
-<p style="margin:0 0 10px"><button id="rand" type="button">Pick a random reading from the walk</button> &nbsp;or reading number <input type="number" id="rn" min="1" value="400"> <button id="load" type="button">Load</button> <span class="m" id="rnrange"></span></p>
-<div class="flow">
-<div class="cell raw"><span class="tag raw">From the hat</span>
-<p class="mono rawline" id="rawline" style="margin:0 0 10px"></p>
-<label>Raw PM2.5 (&micro;g/m&sup3;)<input type="number" id="in_raw" step="any"></label>
-<label>Humidity (%)<input type="number" id="in_rh" step="any"></label>
-<span class="m" style="font-size:.88rem">Filled from the file. Change either one.</span></div>
-<div class="arrow" aria-hidden="true">&rarr;</div>
-<div class="cell calc"><span class="tag calc">Calculated here</span>
-<div class="calc" id="calc"></div><div class="big" id="bigres"></div></div>
-<div class="arrow" aria-hidden="true">&rarr;</div>
-<div class="cell file"><span class="tag file">In the published file</span>
-<div id="pubbox"></div></div>
-</div>
-<h3>The gas readings for the same moment</h3>
+<h3>Gas readings for the same reading</h3>
 <div class="scroll"><table id="gastable"></table></div>
-<p class="m" style="margin:0">Percent change from the median of the previous 90 readings. Orange is the raw count from the hat, blue is calculated here, and purple is the published file's value.</p>
-</div>
+<p class="m" style="margin:0">Each is the percent change from the median of the previous 90 readings.</p>
 
-<div class="panel">
-<h2><span class="num">2</span>Run it on the whole walk</h2>
-<p style="margin:0 0 10px">The project's map was built from a published file of corrected numbers. This recalculates every reading in the walk from the raw data and sets each value next to the published one.</p>
-<p style="margin:0 0 10px"><button id="runall" type="button">Compare all readings with the published file</button> <span class="m" id="cmpnote"></span></p>
+<h2>All readings<small>Every value in the walk against the published file</small></h2>
+<p>The map was built from a published file of corrected numbers. This recalculates every reading from the raw data and compares each value with the published one.</p>
+<p class="ctl"><button id="runall" type="button">Compare all readings</button> <span class="m" id="cmpnote"></span></p>
 <div id="cmpwrap" style="display:none">
 <div id="cmpsummary"></div>
 <h3>Sample rows, spread across the walk</h3>
@@ -112,16 +89,15 @@ td.c-raw,td.c-here,td.c-file,th.c-raw,th.c-here,th.c-file{padding-left:8px;paddi
 <details id="alld"><summary>Show every row</summary><div class="scroll tall"><table id="alltable"></table></div></details>
 <p style="margin:0"><button id="dl" type="button">Download this comparison as a CSV</button></p>
 </div>
-</div>
 
-<h2><span class="num">3</span>What the correction does<small>The same walk, raw against corrected</small></h2>
-<div class="legend" style="margin-top:0"><span class="chip raw">Raw reading from the hat</span><span class="chip calc">Corrected, calculated here</span></div>
+<h2>PM2.5 over the walk<small>Raw and corrected, same readings</small></h2>
+<p class="m" style="margin:0 0 6px">Orange is the raw reading and blue is the corrected value.</p>
 <div id="c_pm"></div>
 <p class="m">Grey band: the hat warming up indoors before the walk. <span id="walkline"></span></p>
 
-<h2>More ways to check<small>Each one is independent of the others. Open whichever you trust most.</small></h2>
+<h2>Other checks</h2>
 
-<details class="more"><summary>Check it in a spreadsheet, without this page</summary>
+<details class="more"><summary>Spreadsheet check, with no code from this project</summary>
 <ol>
 <li>Download <a href="mvan_raw.csv" download>mvan_raw.csv</a> and <a href="mvan_published_analysis.csv" download>mvan_published_analysis.csv</a>, and open both in Excel, Numbers, or Google Sheets.</li>
 <li>In the raw file, column R is the raw PM2.5 (<code>pms_pm2_5</code>) and column F is humidity (<code>bme280_rh_pct</code>). Row 2 is reading 1. In an empty column, enter this in row 2 and fill it down:
@@ -131,7 +107,7 @@ td.c-raw,td.c-here,td.c-file,th.c-raw,th.c-here,th.c-file{padding-left:8px;paddi
 <p class="m">This checks the PM2.5 formula against the published numbers with nothing from this project running. The gas percentages need a rolling median, so the Python is the check for those.</p>
 </details>
 
-<details class="more"><summary>Run the project's own Python and compare</summary>
+<details class="more"><summary>Python check</summary>
 <p>You need Python 3.9 or newer and one package:</p>
 <pre>git clone https://github.com/tgood112/Hatmosphere-full.git
 cd Hatmosphere-full/code/demo
@@ -142,8 +118,8 @@ python3 demo.py</pre>
 <div class="scroll"><table id="pytable"></table></div>
 </details>
 
-<details class="more"><summary>Check these are the real files</summary>
-<p>This page loaded two files from this folder. Their fingerprints (SHA-256) were calculated just now in your browser.</p>
+<details class="more"><summary>Data file fingerprints and raw rows</summary>
+<p>This page loaded two files from this folder. The SHA-256 fingerprints below were calculated in your browser when the page loaded.</p>
 <div class="scroll"><table id="filetable"></table></div>
 <p class="m" id="filenote"></p>
 <h3>The first rows of the raw file</h3>
@@ -151,7 +127,7 @@ python3 demo.py</pre>
 <p class="m" id="rawnote"></p>
 </details>
 
-<details class="more"><summary>The two formulas in words</summary>
+<details class="more"><summary>The formulas</summary>
 <h3>Fine particles (PM2.5)</h3>
 <p>The particle sensor over-reads in humid air. Each reading is corrected with the EPA and Barkjohn (2021) equation, and negative results are set to 0:</p>
 <pre>corrected PM2.5 = 0.524 &times; raw &minus; 0.0862 &times; humidity + 5.75</pre>
@@ -163,13 +139,13 @@ percent change = (reading &minus; baseline) / baseline &times; 100</pre>
 <p>It runs in two passes. The first finds readings more than 100 percent above their baseline. The second leaves those out, so a spike does not raise its own baseline.</p>
 </details>
 
-<details class="more"><summary>The gas charts</summary>
+<details class="more"><summary>Gas charts</summary>
 <div class="row"><div id="c_no2a"></div><div id="c_no2b"></div></div>
 <div class="row"><div id="c_coa"></div><div id="c_cob"></div></div>
 <p class="m">The dashed line on the percent charts is the baseline, 0.</p>
 </details>
 
-<details class="more"><summary>Try your own file</summary>
+<details class="more"><summary>Use your own file</summary>
 <p>Choose a raw run CSV from the hat, for example one downloaded from the <a href="https://github.com/tgood112/Hatmosphere-full">repository</a>. The file stays in your browser and is never uploaded. There is no published file to compare against, so the comparison is unavailable for it.</p>
 <p><input type="file" id="pick" accept=".csv"></p>
 </details>
@@ -226,7 +202,7 @@ function run(rows,name,published){
  var raw25=R.map(function(r){return num(r,'pms_pm2_5')}),rh=R.map(function(r){return num(r,'bme280_rh_pct')});
  var cor=raw25.map(function(v,i){return correctPM(v,rh[i])});
  var gas={};[['no2','mics_no2_raw'],['co','mics_co_raw'],['nh3','mics_nh3_raw']].forEach(function(g){var raw=R.map(function(r){return num(r,g[1])}),o=gasRel(raw);o.raw=raw;gas[g[0]]=o});
- S={rows:R,pub:published&&published.length===R.length?published:null,name:name,start:start,cor:cor,gas:gas,raw25:raw25,rh:rh,xs:xs,isMvan:isMvan};
+ S={pubname:'mvan_published_analysis.csv',rows:R,pub:published&&published.length===R.length?published:null,name:name,start:start,cor:cor,gas:gas,raw25:raw25,rh:rh,xs:xs,isMvan:isMvan};
  $('rnrange').textContent='(1 to '+R.length+')';$('rn').max=R.length;
  if(+$('rn').value>R.length||+$('rn').value<1)$('rn').value=Math.min(R.length,Math.max(1,start+100));
  renderRaw();$('status').innerHTML='';resetCmp();loadReading();renderPy();renderCharts(xs);
@@ -245,7 +221,7 @@ function buildCmp(){var out=[],stats={pm:{n:0,bad:0,max:0},no2:{n:0,bad:0,max:0}
   ['no2','co','nh3'].forEach(function(k){o[k]=S.gas[k].rel[i];o[k+'P']=pubVal(i,'mics_'+k+'_relative_pct');chk(k,o[k],o[k+'P'],GAS_TOL)});
   out.push(o)}
  return {rows:out,stats:stats}}
-function resetCmp(){S.cmp=null;$('cmpwrap').style.display='none';$('alltable').innerHTML='';$('runall').disabled=!S.pub;$('cmpnote').textContent=S.pub?'':'There is no published file for your own data, so this is unavailable.'}
+function resetCmp(){S.cmp=null;$('cmpwrap').style.display='none';$('alltable').innerHTML='';$('runall').disabled=!S.pub;$('cmpnote').textContent=S.pub?'':'No published file exists for your own data, so this is unavailable.'}
 function renderCompare(){var box=$('cmpsummary'),st=$('status');$('cmpwrap').style.display='';
  if(!S.pub){S.cmp=null;box.innerHTML='<span class="m">There is no published file to compare with for this walk, so this check is skipped. The corrections are still calculated live from the file you chose.</span>';$('sample').innerHTML='';$('alltable').innerHTML='';$('alld').style.display='none';$('dl').style.display='none';
   st.innerHTML='<b>Corrections calculated for '+esc(S.name)+'.</b><br><span class="m">There is no published file to compare with for your own data. See sections 1, 2, 4, and 6.</span>';return}
@@ -270,21 +246,22 @@ function download(){if(!S.cmp)return;var h='reading,time,raw_pm25,humidity,pm25_
  var b=new Blob(a,{type:'text/csv'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='hatmosphere_demo_comparison.csv';document.body.appendChild(l);l.click();document.body.removeChild(l);setTimeout(function(){URL.revokeObjectURL(u)},1000)}
 // ---- check one reading ----
 function loadReading(){var n=Math.round(+$('rn').value);if(!S.rows||!(n>=1&&n<=S.rows.length))return;var i=n-1;$('rn').value=n;
- $('rawline').textContent=S.name+', line '+(n+1)+' (reading '+n+'):  time '+S.rows[i].timestamp.replace('T',' ').slice(11,19)+',  pms_pm2_5 = '+S.rows[i].pms_pm2_5+',  bme280_rh_pct = '+S.rows[i].bme280_rh_pct;
+ $('readinfo').textContent='Reading '+n+' of '+S.rows.length+', logged '+S.rows[i].timestamp.replace('T',' ');$('src_raw').textContent=S.name+', line '+(n+1)+', column pms_pm2_5';$('src_rh').textContent=S.name+', line '+(n+1)+', column bme280_rh_pct';
  $('in_raw').value=S.raw25[i]===null?'':S.raw25[i];$('in_rh').value=S.rh[i]===null?'':S.rh[i];S.loaded={i:i,raw:S.raw25[i],rh:S.rh[i]};calc();gasTable(i)}
-function calc(){var raw=$('in_raw').value===''?null:+$('in_raw').value,rh=$('in_rh').value===''?null:+$('in_rh').value,el=$('calc'),big=$('bigres'),pb=$('pubbox');
- if(raw===null||rh===null){el.innerHTML='<div>Enter a raw PM2.5 and a humidity.</div>';big.innerHTML='';pb.innerHTML='';return}
+function calc(){var raw=$('in_raw').value===''?null:+$('in_raw').value,rh=$('in_rh').value===''?null:+$('in_rh').value;
+ var vh=$('val_here'),sh=$('src_here'),vf=$('val_file'),sf=$('src_file'),vd=$('val_diff'),sd=$('src_diff'),L=S.loaded;
+ if(raw===null||rh===null){vh.textContent='';sh.textContent='Enter both raw values.';vf.textContent='';sf.textContent='';vd.textContent='';sd.textContent='';return}
  var a=0.524*raw,b=0.0862*rh,c=a-b+5.75,res=c<0?0:c;
- el.innerHTML='<div>0.524 &times; '+raw+' = '+a.toFixed(3)+'</div><div>0.0862 &times; '+rh+' = '+b.toFixed(3)+'</div><div>'+a.toFixed(3)+' &minus; '+b.toFixed(3)+' + 5.75 = '+c.toFixed(3)+(c<0?' (below 0, so set to 0)':'')+'</div>';
- big.innerHTML=res.toFixed(2)+' <span style="font-size:.9rem;font-weight:400">&micro;g/m&sup3;</span>'+(raw>500?'<div style="font-size:.85rem;font-weight:400">Raw is above 500, so this reading is flagged saturated.</div>':'');
- var L=S.loaded;
- if(L&&L.raw===raw&&L.rh===rh&&S.pub){var p=pubVal(L.i,'pm2_5_corrected_ugm3');
-  if(p!==null){var ok=Math.abs(p-res)<=PM_TOL;pb.innerHTML='<div class="m" style="font-size:.88rem">Reading '+(L.i+1)+'</div><div class="big">'+p.toFixed(2)+' <span style="font-size:.9rem;font-weight:400">&micro;g/m&sup3;</span></div><p style="margin:8px 0 0"><span class="badge '+(ok?'ok':'bad')+'">'+(ok?'Same value':'Different value')+'</span></p>';return}
-  pb.innerHTML='<p class="m" style="margin:0">The published file has no value for this reading.</p>';return}
- pb.innerHTML=S.pub?'<p class="m" style="margin:0">You changed the inputs, so the file has nothing to compare with. The arithmetic is the same formula.</p>':'<p class="m" style="margin:0">There is no published file for your own data.</p>'}
-function gasTable(i){var t='<tr><th>Gas</th><th class="n c-raw">Raw count (hat)</th><th class="n">Readings in baseline</th><th class="n">Baseline (median)</th><th class="n c-here">% change (here)</th><th class="n c-file">% change (file)</th></tr>';
- [['no2','NO2'],['co','CO'],['nh3','NH3']].forEach(function(g){var G=S.gas[g[0]],p=pubVal(i,'mics_'+g[0]+'_relative_pct'),v=G.rel[i];
-  t+='<tr><td><b>'+g[1]+'</b></td><td class="n c-raw">'+fmt(G.raw[i],0)+'</td><td class="n">'+G.n[i]+'</td><td class="n">'+fmt(G.base[i],1)+'</td><td class="n c-here">'+sgn(v,2)+'</td><td class="n c-file">'+(S.pub?sgn(p,2):'n/a')+(S.pub&&v!==null&&p!==null?(Math.abs(p-v)<=GAS_TOL?' <b class="ok">same</b>':' <b class="bad">differs</b>'):'')+'</td></tr>'});
+ vh.textContent=res.toFixed(2);
+ sh.textContent='0.524 \u00d7 '+raw+' \u2212 0.0862 \u00d7 '+rh+' + 5.75 = '+c.toFixed(3)+(c<0?', below 0, set to 0':'')+(raw>500?'. Raw above 500, flagged saturated.':'');
+ if(!S.pub){vf.textContent='n/a';sf.textContent='No published file for this data.';vd.textContent='';sd.textContent='';return}
+ if(L&&L.raw===raw&&L.rh===rh){var p=pubVal(L.i,'pm2_5_corrected_ugm3');
+  if(p!==null){var d=res-p,ok=Math.abs(d)<=PM_TOL;vf.textContent=p.toFixed(2);sf.textContent=S.pubname+', line '+(L.i+2)+', column pm2_5_corrected_ugm3';vd.textContent=(d>=0?'+':'')+d.toFixed(3);sd.innerHTML=ok?'<b class="ok">Within rounding (two decimals)</b>':'<b class="bad">Does not match</b>';return}
+  vf.textContent='n/a';sf.textContent='The published file has no value for this reading.';vd.textContent='';sd.textContent='';return}
+ vf.textContent='n/a';sf.textContent='The raw values were edited, so the file has nothing to compare.';vd.textContent='';sd.textContent=''}
+function gasTable(i){var t='<tr><th>Gas</th><th class="n c-raw">Raw count</th><th class="n">Readings in baseline</th><th class="n">Baseline (median)</th><th class="n c-here">Percent change, here</th><th class="n c-file">Percent change, file</th><th>Agree?</th></tr>';
+ [['no2','NO2'],['co','CO'],['nh3','NH3']].forEach(function(g){var G=S.gas[g[0]],p=pubVal(i,'mics_'+g[0]+'_relative_pct'),v=G.rel[i],ag=S.pub&&v!==null&&p!==null?(Math.abs(p-v)<=GAS_TOL?'<b class="ok">yes</b>':'<b class="bad">no</b>'):'';
+  t+='<tr><td>'+g[1]+'</td><td class="n c-raw">'+fmt(G.raw[i],0)+'</td><td class="n">'+G.n[i]+'</td><td class="n">'+fmt(G.base[i],1)+'</td><td class="n c-here">'+sgn(v,2)+'</td><td class="n c-file">'+(S.pub?sgn(p,2):'n/a')+'</td><td>'+ag+'</td></tr>'});
  $('gastable').innerHTML=t}
 // ---- python comparison ----
 function renderPy(){var el=$('pytable');
