@@ -51,12 +51,13 @@ table.reading{table-layout:fixed;margin:8px 0 6px}table.reading td,table.reading
 table.reading input[type=number]{width:100%;max-width:7.5em;text-align:right}
 table.reading td.src{font-size:.9rem;overflow-wrap:anywhere}
 table.reading tr.big td.n,table.reading tr.big td:first-child{font-size:1.1rem;font-weight:700}table.reading td,table.reading th{height:3.1em}table.reading th{height:auto}
-.ctl{margin:0 0 12px}table.reading .k1{width:33%}table.reading .k2{width:17%}table.reading .k3{width:50%}@media (max-width:600px){table.reading .k1{width:28%}table.reading .k2{width:27%}table.reading .k3{width:45%}table.reading input[type=number]{max-width:100%}}
+.ctl{margin:0 0 12px}.repo{border:2px solid var(--fg);padding:14px 18px;margin:0 0 26px;font-size:1.2rem;line-height:1.5}table.reading .k1{width:33%}table.reading .k2{width:17%}table.reading .k3{width:50%}@media (max-width:600px){table.reading .k1{width:28%}table.reading .k2{width:27%}table.reading .k3{width:45%}table.reading input[type=number]{max-width:100%}}
 </style></head><body>
 <nav id="back-bar" aria-label="Back to contents"><a href="../../contents/">&larr; Contents</a><span>HATMOSPHERE</span></nav><div id="back-bar-spacer"></div>
 <main>
 <p class="crumbs"><a href="../">&larr; Code</a><a href="https://github.com/tgood112/Hatmosphere-full/tree/main/code/demo">Demo files on GitHub</a></p>
 
+<p class="repo">The code for this project is in an ordinary GitHub repository, where every file can be opened and read: <a href="https://github.com/tgood112/Hatmosphere-full"><b>github.com/tgood112/Hatmosphere-full</b></a></p>
 <h1>Correction demo</h1>
 <p class="lead">The hat's particle sensor reads high in humid air, so the project corrects it. This page recalculates the correction from the raw data and compares it with the published file used for the map. <span class="c-raw">Orange</span> is raw data, <span class="c-here">blue</span> is calculated on this page, and <span class="c-file">purple</span> is the published file.</p>
 <noscript><p class="bad"><b>This page needs JavaScript to run the calculation.</b> The Python version in <a href="demo.py">demo.py</a> does the same thing without it.</p></noscript>
