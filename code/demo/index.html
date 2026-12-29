@@ -1,90 +1,154 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HATMOSPHERE correction demo (runs in your browser)</title>
-<style id="back-bar-css">
-#back-bar{position:fixed;top:0;left:0;right:0;z-index:2000;height:34px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#f2f2f2;border-bottom:1px solid #cfcfcf;font:600 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif}
-#back-bar a{color:#0b4f9c;text-decoration:none}#back-bar a:hover{text-decoration:underline}
-#back-bar span{color:#555;font-weight:500;font-size:12px;letter-spacing:.06em}
-#back-bar-spacer{height:34px}
-@media (prefers-color-scheme: dark){#back-bar.dk{background:#1a1a1a;border-bottom-color:#3a3a3a}#back-bar.dk a{color:#8ab8f0}#back-bar.dk span{color:#aaa}}
-@media print{#back-bar,#back-bar-spacer{display:none}}
-</style>
+<title>HATMOSPHERE correction demo</title>
 <style>
-:root{--bg:#fff;--fg:#111;--muted:#555;--line:#cfcfcf;--accent:#0b4f9c;--code:#f3f3f3;--raw:#8c8b86;--cor:#2a78d6;--band:#e6e5e0}
-@media (prefers-color-scheme: dark){:root{--bg:#111;--fg:#eee;--muted:#aaa;--line:#3a3a3a;--accent:#8ab8f0;--code:#1b1b1b;--raw:#8a8a85;--cor:#6aa6ee;--band:#262626}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 Georgia,"Times New Roman",serif}
-main{max-width:980px;margin:0 auto;padding:32px 16px 64px}
-h1{font-family:system-ui,-apple-system,sans-serif;font-size:1.6rem;font-weight:700;margin:0 0 8px}
-h2{font-family:system-ui,-apple-system,sans-serif;font-size:1.05rem;margin:30px 0 8px;border-top:1px solid var(--fg);padding-top:8px}
+:root{--bg:#fff;--fg:#111;--muted:#444;--line:#c9c9c9;--accent:#0b4f9c;--code:#f4f4f4;--raw:#777;--cor:#1f66c2;--band:#e9e9e9;--ok:#14692c;--bad:#a3201a;--font:Georgia,"Times New Roman",Times,serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root{--bg:#111;--fg:#eee;--muted:#bbb;--line:#3a3a3a;--accent:#8ab8f0;--code:#1b1b1b;--raw:#999;--cor:#6aa6ee;--band:#262626;--ok:#6fd08c;--bad:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 var(--font)}
+button,input,select,summary,table,svg text{font-family:var(--font)}
+#back-bar{position:fixed;top:0;left:0;right:0;z-index:2000;height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#f2f2f2;border-bottom:1px solid #cfcfcf;font:600 14px/1 var(--font)}
+#back-bar a{color:#0b4f9c;text-decoration:none}#back-bar a:hover{text-decoration:underline}
+#back-bar span{color:#444;font-weight:500;font-size:12px;letter-spacing:.06em}#back-bar-spacer{height:34px}
+@media (prefers-color-scheme: dark){#back-bar{background:#1a1a1a;border-bottom-color:#3a3a3a}#back-bar a{color:#8ab8f0}#back-bar span{color:#bbb}}
+@media print{#back-bar,#back-bar-spacer{display:none}}
+main{max-width:900px;margin:0 auto;padding:30px 18px 70px}
+h1{font-size:1.85rem;line-height:1.2;margin:0 0 10px}
+h2{font-size:1.3rem;line-height:1.3;margin:42px 0 10px;padding-top:12px;border-top:2px solid var(--fg)}
+h2 small{display:block;font-size:.92rem;font-weight:400;color:var(--muted);margin-top:3px}
+h3{font-size:1.05rem;margin:20px 0 6px}
 p{margin:0 0 12px}.m{color:var(--muted)}a{color:var(--accent)}
-.top{font:.9rem system-ui,-apple-system,sans-serif;margin-bottom:18px}.top a{margin-right:16px}
-table{border-collapse:collapse;width:100%;font:.92rem system-ui,-apple-system,sans-serif}
-td,th{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--muted)}
-td.n{font-variant-numeric:tabular-nums}
-.check{font:1rem system-ui,-apple-system,sans-serif;padding:10px 12px;border:1px solid var(--line);margin:14px 0;background:var(--code)}
-.check b.ok{color:#1a7f37}.check b.bad{color:#b3261e}
+code,pre,.mono{font-family:var(--mono);font-size:.86em}
+code{background:var(--code);padding:1px 5px}
+pre{background:var(--code);border:1px solid var(--line);padding:12px 14px;overflow:auto;margin:0 0 14px;line-height:1.45}
+.crumbs{font-size:.95rem;margin:0 0 20px}.crumbs a{margin-right:18px}
+.lead{font-size:1.1rem}
+.status{border:2px solid var(--fg);padding:14px 16px;margin:20px 0 0}
+.status b{font-size:1.1rem}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.status ul{margin:10px 0 0;padding-left:20px}.status li{margin:3px 0}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+td,th{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--fg)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto;margin:0 0 12px}
+.scroll.tall{max-height:420px;overflow:auto;border:1px solid var(--line);padding:0 10px}
+.scroll.tall th{position:sticky;top:0;background:var(--bg)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:700px){.row{grid-template-columns:1fr}}
-svg{width:100%;height:auto;display:block}svg text{font:11px system-ui,-apple-system,sans-serif;fill:var(--muted)}
+.box{border:1px solid var(--line);padding:12px 14px;margin:0 0 14px}
+label{display:inline-block;margin:0 14px 8px 0}
+input[type=number]{width:7.5em;font-size:1rem;padding:4px 6px;border:1px solid var(--fg);background:var(--bg);color:var(--fg)}
+button,.btn{font-size:.95rem;padding:6px 12px;border:1px solid var(--fg);background:var(--bg);color:var(--fg);cursor:pointer}
+button:hover{background:var(--code)}
+details{margin:0 0 14px}summary{cursor:pointer;color:var(--accent);margin-bottom:8px}
+.calc{font-family:var(--mono);font-size:.9rem;line-height:1.7}
+.calc div{margin:0}
+svg{width:100%;height:auto;display:block}svg text{font-size:11px;fill:var(--muted)}
 svg .ttl{font-weight:700;fill:var(--fg);font-size:12.5px}svg .ax{stroke:var(--line)}svg .band{fill:var(--band)}
-svg .raw{fill:none;stroke:var(--raw);stroke-width:1.3}svg .cor{fill:none;stroke:var(--cor);stroke-width:1.6}
-.files{font:.95rem system-ui,-apple-system,sans-serif}
-button,input[type=file]{font:inherit;font-family:system-ui,-apple-system,sans-serif;font-size:.95rem}
-pre{background:var(--code);border:1px solid var(--line);padding:10px;overflow:auto;font-size:.82rem}
+svg .raw{fill:none;stroke:var(--raw);stroke-width:1.3}svg .cor{fill:none;stroke:var(--cor);stroke-width:1.7}
+.files li{margin:4px 0}
 </style></head><body>
-<nav id="back-bar" class="dk" aria-label="Back to contents"><a href="../../contents/">&larr; Contents</a><span>HATMOSPHERE</span></nav><div id="back-bar-spacer"></div>
+<nav id="back-bar" aria-label="Back to contents"><a href="../../contents/">&larr; Contents</a><span>HATMOSPHERE</span></nav><div id="back-bar-spacer"></div>
 <main>
-<p class="top"><a href="../">&larr; Code</a><a href="../../highlights/">Highlights</a></p>
-<h1>Correction demo, in your browser</h1><p>The same code as plain files, in GitHub's usual layout: <a href="https://github.com/tgood112/Hatmosphere-full/tree/main/code/demo">github.com/tgood112/Hatmosphere-full</a>.</p>
-<p>This page takes the raw readings from one walk, applies the corrections the project uses, and draws raw against corrected. Nothing is installed or uploaded: the walk's data file is loaded from this site and the calculation runs on your device.</p>
-<p class="m">This page uses a JavaScript version of the formulas in <a href="../correct_data.py">correct_data.py</a> so that it works without Python. The Python scripts produced the numbers on the map, and this page checks itself against that published analysis file, so you can see the two agree. To run the Python itself, see <a href="README_demo.txt">README_demo.txt</a> and <a href="demo.py">demo.py</a>.</p>
+<p class="crumbs"><a href="../">&larr; Code</a><a href="https://github.com/tgood112/Hatmosphere-full/tree/main/code/demo">Demo files on GitHub</a></p>
 
-<h2>Code behind this page</h2>
-<p>Everything this page runs is plain files you can open. Each link opens the file itself.</p>
-<ul class="files">
-<li><a href="correct_data.py">correct_data.py</a>: the correction code for all six walks. This page uses a JavaScript copy of its formulas.</li>
-<li><a href="demo.py">demo.py</a>: the same demonstration as a Python script. <code>python3 demo.py</code> prints the summary and draws <a href="demo_output.png">demo_output.png</a>.</li>
-<li><a href="https://github.com/tgood112/Hatmosphere-full/blob/main/code/demo/index.html">index.html</a>: this page, including its JavaScript, on GitHub.</li>
-<li><a href="mvan_raw.csv">mvan_raw.csv</a>: the raw readings from the walk, as the hat logged them.</li>
-<li><a href="mvan_published_analysis.csv">mvan_published_analysis.csv</a>: the corrected file behind the published map, which this page checks itself against.</li>
-<li><a href="README_demo.txt">README_demo.txt</a>: how to run the Python version.</li>
-</ul>
-<p class="m">All of the project's scripts are on one page at <a href="../">Code</a>, and as files in the <a href="https://github.com/tgood112/Hatmosphere-full/tree/main/code">GitHub repository</a>.</p>
+<h1>Correction demo</h1>
+<p class="lead">The hat's raw sensor readings need correcting before they mean much. This page runs that correction on one real walk, Mvan in Yaoundé, in your browser, and gives you four ways to check that it really does what it says.</p>
+<noscript><p class="bad"><b>This page needs JavaScript to run the calculation.</b> The Python version in <a href="demo.py">demo.py</a> does the same thing without it.</p></noscript>
 
-<h2>Walk</h2>
-<p class="files"><span id="runname">Loading the Mvan walk (Yaoundé, 2026-07-04)&hellip;</span><br>
-Or try one of your own: <input type="file" id="pick" accept=".csv"> <span class="m">(a raw run CSV from the hat; it stays in your browser)</span></p>
+<div class="status" id="status"><b>Running the corrections on the Mvan walk&hellip;</b></div>
 
-<div id="out" hidden>
-<div class="check" id="check"></div>
-<h2>Summary</h2>
-<table id="summary"></table>
-<h2>Charts</h2>
+<h2>1. The raw data<small>What the hat logged, before any correction</small></h2>
+<p>These are the first rows of <a href="mvan_raw.csv">mvan_raw.csv</a>, copied straight from the hat's SD card. Nothing on this page edits that file, and you can open it yourself.</p>
+<div class="scroll"><table id="rawtable"></table></div>
+<p class="m" id="rawnote"></p>
+
+<h2>2. The two corrections<small>The only calculations this page does</small></h2>
+<h3>Fine particles (PM2.5)</h3>
+<p>The particle sensor over-reads in humid air. Each reading is corrected with the EPA and Barkjohn (2021) equation, and negative results are set to 0:</p>
+<pre>corrected PM2.5 = 0.524 &times; raw &minus; 0.0862 &times; humidity + 5.75</pre>
+<p>Raw readings above 500 &micro;g/m&sup3; are flagged as saturated, because the sensor cannot be trusted past that.</p>
+<h3>Gases (NO2, CO, NH3)</h3>
+<p>The gas sensor ran at 3.3 V instead of 5 V and drifts upward all session, so no real concentration can be claimed. Each reading is shown instead as a percent change from the recent past:</p>
+<pre>baseline = median of the previous 90 readings (15 minutes)
+percent change = (reading &minus; baseline) / baseline &times; 100</pre>
+<p>It runs in two passes. The first finds readings more than 100 percent above their baseline. The second leaves those out, so a spike does not raise its own baseline.</p>
+
+<h2>3. Check against the published file<small>Does this page reproduce the numbers behind the project's map?</small></h2>
+<p>The map was built from <a href="mvan_published_analysis.csv">mvan_published_analysis.csv</a>, which the project's Python code (<a href="correct_data.py">correct_data.py</a>) produced. This page compares its own calculation with that file, one value at a time.</p>
+<div id="cmpsummary" class="box"></div>
+<p class="m">This shows that the page reproduces the project's published numbers from the raw data and the formulas in section 2. It does not show that those formulas are the right ones for these sensors, which were never calibrated. The limits are listed in the <a href="../../READBEFOREOPENING.html">Read Before Opening</a> guide.</p>
+<h3>Sample rows, spread across the walk</h3>
+<div class="scroll"><table id="sample"></table></div>
+<details id="alld"><summary>Show every row</summary><div class="scroll tall"><table id="alltable"></table></div></details>
+<p><button id="dl" type="button">Download this comparison as a CSV</button></p>
+
+<h2>4. Check one reading by hand<small>Pick any reading, or type your own numbers</small></h2>
+<div class="box">
+<label>Reading number <input type="number" id="rn" min="1" value="400"></label><button id="load" type="button">Load reading</button>
+<span class="m" id="rnrange"></span><br>
+<label>Raw PM2.5 (&micro;g/m&sup3;) <input type="number" id="in_raw" step="any"></label>
+<label>Humidity (%) <input type="number" id="in_rh" step="any"></label>
+<div class="calc" id="calc"></div>
+</div>
+<div class="box"><b>Gas readings for the same reading number</b>
+<div class="scroll"><table id="gastable"></table></div>
+<p class="m" style="margin:6px 0 0">The baseline is the median of up to 90 earlier readings, after the first-pass spikes are left out. The last column is what the published file says for that reading.</p></div>
+
+<h2>5. Check against the Python<small>Run the project's own code and compare</small></h2>
+<p>The map's numbers came from Python, so run the Python yourself. You need Python 3.9 or newer and one package:</p>
+<pre>git clone https://github.com/tgood112/Hatmosphere-full.git
+cd Hatmosphere-full/code/demo
+pip install matplotlib
+python3 demo.py</pre>
+<p>Here is what it printed when it was run for this page. The right column of the table below is that output, and the middle column is calculated live in your browser.</p>
+<details><summary>Show the full Python output</summary><pre id="pyout"></pre></details>
+<div class="scroll"><table id="pytable"></table></div>
+
+<h2>6. What the correction does<small>The same walk, raw against corrected</small></h2>
 <div id="c_pm"></div>
 <div class="row"><div id="c_no2a"></div><div id="c_no2b"></div></div>
 <div class="row"><div id="c_coa"></div><div id="c_cob"></div></div>
-<p class="m">Grey band: the hat warming up indoors before the walk. It is left out of the statistics. The dashed line on the percent charts is the baseline (0).</p>
-</div>
+<p class="m">Grey band: the hat warming up indoors before the walk, left out of the statistics. The dashed line on the percent charts is the baseline, 0.</p>
+<p id="walkline"></p>
 
-<h2>What is being calculated</h2>
-<p><b>PM2.5.</b> The PMS5003 over-reads in humid air, so each reading is corrected with the EPA/Barkjohn (2021) equation: <code>0.524 &times; raw &minus; 0.0862 &times; RH + 5.75</code>, with negative results set to 0. Raw readings above 500 &micro;g/m&sup3; are flagged as saturated.</p>
-<p><b>Gases.</b> The MiCS-6814 ran at 3.3 V and drifts upward all session, so no absolute concentration is claimed. Each reading is shown as a percent change from the median of the previous 15 minutes (90 readings). A first pass finds readings more than 100 percent above that baseline, and a second pass leaves those out so a spike does not raise its own baseline.</p>
+<h2>7. Try your own file<small>Optional</small></h2>
+<p>Choose a raw run CSV from the hat, for example one downloaded from the <a href="https://github.com/tgood112/Hatmosphere-full">repository</a>. The file stays in your browser and is never uploaded. There is no published file to compare against, so sections 1, 2, 4, and 6 update and the comparison sections say so.</p>
+<p><input type="file" id="pick" accept=".csv"></p>
+
+<h2>8. The code behind this page</h2>
+<ul class="files">
+<li><a href="correct_data.py">correct_data.py</a>: the correction code for all six walks. This page uses a JavaScript copy of its formulas.</li>
+<li><a href="demo.py">demo.py</a>: the same demonstration as a Python script, which writes <a href="demo_output.png">demo_output.png</a>.</li>
+<li><a href="https://github.com/tgood112/Hatmosphere-full/blob/main/code/demo/index.html">index.html</a>: this page, including all of its JavaScript.</li>
+<li><a href="mvan_raw.csv">mvan_raw.csv</a> and <a href="mvan_published_analysis.csv">mvan_published_analysis.csv</a>: the data used above.</li>
+<li><a href="README_demo.txt">README_demo.txt</a>: how to run the Python version.</li>
+</ul>
+<p class="m">The correction makes readings comparable. It does not make the sensors calibrated, and it does not turn the gas readings into concentrations. All of the project's scripts are on the <a href="../">Code</a> page and in the <a href="https://github.com/tgood112/Hatmosphere-full/tree/main/code">GitHub repository</a>.</p>
 </main>
 <script>
 (function(){
-var WINDOW=90, MVAN_START=248;
+var WINDOW=90,MVAN_START=248,PM_TOL=0.0051,GAS_TOL=0.051,MVAN='mvan_raw.csv';
+var PYOUT="Run: mvan_raw.csv   rows: 702   duration: 117 min\nOutdoor walk starts at row 248 (41 min in); the summary below uses only the walk (76 min).\n\nPARTICULATES (PMS5003 PM2.5, ug/m3)\n  median raw               72.0\n  median corrected         36.9   (corrected = 0.524*raw - 0.0862*RH + 5.75)\n  median humidity          75.2 %  <- high humidity makes the sensor over-read\n  rows flagged saturated (raw > 500): 8\n\nGAS (MiCS-6814, raw ADC counts; no absolute ppm is claimed; the sensor also drifts upward during the indoor warm-up, shown in grey on the chart)\n  NO2 raw counts, first vs last 60 walk rows:     33 ->     40  ( 1.2x)   | vs rolling baseline:  -2.9% ->  +5.3%\n  CO  raw counts, first vs last 60 walk rows:   2579 ->   2889  ( 1.1x)   | vs rolling baseline: +13.2% ->  +5.6%\n  NH3 raw counts, first vs last 60 walk rows:    244 ->    323  ( 1.3x)   | vs rolling baseline: +16.5% ->  +3.6%\n\nMatches the analysis file used in the published map: YES";
+var PY={medRaw:'72.0',medCor:'36.9',medRH:'75.2',sat:'8',no2:['33','40','-2.9','+5.3'],co:['2579','2889','+13.2','+5.6'],nh3:['244','323','+16.5','+3.6']};
+var S={rows:null,pub:null,name:null,start:0,cor:null,gas:null,raw25:null,rh:null,cmp:null};
+function $(id){return document.getElementById(id)}
 function parseCSV(t){var rows=[],row=[],f='',q=false,i=0,c;for(;i<t.length;i++){c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){row.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(f);f='';if(row.length>1||row[0]!=='')rows.push(row);row=[]}else f+=c}if(f!==''||row.length){row.push(f);rows.push(row)}
  var h=rows.shift();return rows.map(function(r){var o={};h.forEach(function(k,j){o[k]=r[j]===undefined?'':r[j]});return o})}
 function num(r,k){var v=r[k];if(v===undefined||v==='')return null;var x=parseFloat(v);return isNaN(x)?null:x}
 function median(a){a=a.slice().sort(function(x,y){return x-y});var n=a.length;if(!n)return null;var m=n>>1;return n%2?a[m]:(a[m-1]+a[m])/2}
-function baselines(s,ex){var out=[];for(var i=0;i<s.length;i++){var lo=Math.max(0,i-WINDOW),w=[];for(var j=lo;j<i;j++){if(s[j]===null)continue;if(ex&&ex[j])continue;w.push(s[j])}out.push(w.length?median(w):null)}return out}
-function gasRel(raw){var b1=baselines(raw),sp=[];for(var i=0;i<raw.length;i++){var r=(raw[i]===null||b1[i]===null||b1[i]===0)?null:(raw[i]-b1[i])/b1[i]*100;sp.push(r!==null&&r>100)}
- var b2=baselines(raw,sp),out=[];for(i=0;i<raw.length;i++){out.push((raw[i]===null||b2[i]===null||b2[i]===0)?null:(raw[i]-b2[i])/b2[i]*100)}return out}
-function correctPM(r){var raw=num(r,'pms_pm2_5'),rh=num(r,'bme280_rh_pct');if(raw===null||rh===null)return null;var c=0.524*raw-0.0862*rh+5.75;if(c<0)c=0;return c}
-function fmt(x,d){return x===null||x===undefined||isNaN(x)?'n/a':x.toFixed(d)}
 function nn(a){return a.filter(function(x){return x!==null})}
-// ---- charts (inline SVG) ----
+function fmt(x,d){return x===null||x===undefined||isNaN(x)?'n/a':x.toFixed(d)}
+function sgn(x,d){return x===null?'n/a':(x>=0?'+':'')+x.toFixed(d)}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+// ---- the calculations ----
+function correctPM(raw,rh){if(raw===null||rh===null)return null;var c=0.524*raw-0.0862*rh+5.75;return c<0?0:c}
+function baselines(s,ex){var out=[],cnt=[];for(var i=0;i<s.length;i++){var lo=Math.max(0,i-WINDOW),w=[];for(var j=lo;j<i;j++){if(s[j]===null)continue;if(ex&&ex[j])continue;w.push(s[j])}out.push(w.length?median(w):null);cnt.push(w.length)}return {b:out,n:cnt}}
+function gasRel(raw){var p1=baselines(raw),sp=[];for(var i=0;i<raw.length;i++){var b=p1.b[i],r=(raw[i]===null||b===null||b===0)?null:(raw[i]-b)/b*100;sp.push(r!==null&&r>100)}
+ var p2=baselines(raw,sp),rel=[];for(i=0;i<raw.length;i++){var b2=p2.b[i];rel.push((raw[i]===null||b2===null||b2===0)?null:(raw[i]-b2)/b2*100)}return {rel:rel,base:p2.b,n:p2.n}}
+// ---- charts ----
+function niceStep(r){var p=Math.pow(10,Math.floor(Math.log10(r))),m=r/p;return (m<1.5?1:m<3?2:m<7?5:10)*p}
 function chart(id,title,unit,xs,series,start,opts){opts=opts||{};var W=opts.w||470,H=opts.h||230,L=46,R=10,T=26,B=30,all=[];series.forEach(function(s){nn(s.v).forEach(function(v){all.push(v)})});
- var lo=opts.min!==undefined?opts.min:Math.min.apply(null,all),hi=opts.max!==undefined?opts.max:Math.max.apply(null,all);if(opts.zero)lo=Math.min(lo,0);if(hi===lo)hi=lo+1;var pad=(hi-lo)*0.05;hi+=pad;if(!opts.zero||lo<0)lo-=pad;
+ var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);if(opts.zero)lo=Math.min(lo,0);if(hi===lo)hi=lo+1;var pad=(hi-lo)*0.05;hi+=pad;if(!opts.zero||lo<0)lo-=pad;
  var x0=xs[0],x1=xs[xs.length-1];function X(x){return L+(x-x0)/(x1-x0)*(W-L-R)}function Y(y){return T+(hi-y)/(hi-lo)*(H-T-B)}
  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+title+'"><text class="ttl" x="'+L+'" y="16">'+title+'</text>';
  if(start>0)s+='<rect class="band" x="'+L+'" y="'+T+'" width="'+(X(xs[start])-L)+'" height="'+(H-T-B)+'"/>';
@@ -93,44 +157,94 @@ function chart(id,title,unit,xs,series,start,opts){opts=opts||{};var W=opts.w||4
  s+='<text x="'+((L+W-R)/2)+'" y="'+(H-1)+'" text-anchor="middle">minutes since start</text>';
  if(opts.hline!==undefined)s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(opts.hline)+'" y2="'+Y(opts.hline)+'" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="4 3"/>'+(opts.hlabel?'<text x="'+(L+6)+'" y="'+(Y(opts.hline)-5)+'">'+opts.hlabel+'</text>':'');
  series.forEach(function(se){var d='',pen=false;for(var i=0;i<xs.length;i++){var v=se.v[i];if(v===null){pen=false;continue}d+=(pen?'L':'M')+X(xs[i]).toFixed(1)+' '+Y(Math.max(lo,Math.min(hi,v))).toFixed(1);pen=true}s+='<path class="'+se.cls+'" d="'+d+'"/>'});
- s+='<text x="'+(W-R)+'" y="16" text-anchor="end">'+unit+'</text></svg>';document.getElementById(id).innerHTML=s}
-function niceStep(r){var p=Math.pow(10,Math.floor(Math.log10(r))),m=r/p;return (m<1.5?1:m<3?2:m<7?5:10)*p}
+ s+='<text x="'+(W-R)+'" y="16" text-anchor="end">'+unit+'</text></svg>';$(id).innerHTML=s}
 // ---- main ----
 function run(rows,name,published){
- var t0=new Date(rows[0].timestamp.replace(' ','T')).getTime(),xs=rows.map(function(r){return (new Date(r.timestamp.replace(' ','T')).getTime()-t0)/60000});
- var start=name==='mvan_raw.csv'?MVAN_START:0;if(name!=='mvan_raw.csv'){for(var i=0;i<rows.length;i++){if(rows[i].gps_fix==='1'){start=i;break}}}start=Math.max(start,30);if(start>=rows.length)start=0;
- var raw25=rows.map(function(r){return num(r,'pms_pm2_5')}),cor=rows.map(correctPM),rh=rows.map(function(r){return num(r,'bme280_rh_pct')});
- var gas={};[['no2','mics_no2_raw'],['co','mics_co_raw'],['nh3','mics_nh3_raw']].forEach(function(g){var raw=rows.map(function(r){return num(r,g[1])});gas[g[0]]={raw:raw,rel:gasRel(raw)}});
- var walk=function(a){return nn(a.slice(start))};
- var sat=walk(raw25).filter(function(v){return v>500}).length;
- var tb='<tr><th>Particulates (PM2.5, &micro;g/m&sup3;)</th><th></th></tr>'+
-  '<tr><td>Median raw</td><td class="n">'+fmt(median(walk(raw25)),1)+'</td></tr>'+
-  '<tr><td>Median corrected</td><td class="n">'+fmt(median(walk(cor)),1)+'</td></tr>'+
-  '<tr><td>Median humidity</td><td class="n">'+fmt(median(walk(rh)),1)+' % (high humidity makes the sensor over-read)</td></tr>'+
-  '<tr><td>Readings flagged saturated (raw above 500)</td><td class="n">'+sat+'</td></tr>'+
-  '<tr><th>Gas (raw ADC counts, first vs last 60 walk readings)</th><th></th></tr>';
- ['no2','co'].forEach(function(k){var r=walk(gas[k].raw),l=walk(gas[k].rel);var a=median(r.slice(0,60)),b=median(r.slice(-60)),ra=median(l.slice(0,60)),rb=median(l.slice(-60));
-  tb+='<tr><td>'+k.toUpperCase()+'</td><td class="n">'+fmt(a,0)+' to '+fmt(b,0)+' ('+fmt(b/a,1)+'&times;); against the rolling baseline '+(ra>=0?'+':'')+fmt(ra,1)+'% to '+(rb>=0?'+':'')+fmt(rb,1)+'%</td></tr>'});
- document.getElementById('summary').innerHTML=tb;
- // check vs published
- var chk=document.getElementById('check');
- if(published&&published.length===rows.length){var bad=0,cmp=0;for(var i=0;i<rows.length;i++){var p=published[i];
-   if(p.pm2_5_corrected_ugm3!==''&&cor[i]!==null){cmp++;if(Math.abs(parseFloat(p.pm2_5_corrected_ugm3)-cor[i])>0.0051)bad++}
-   ['no2','co','nh3'].forEach(function(k){var pv=p['mics_'+k+'_relative_pct'],dv=gas[k].rel[i];if(pv!==''&&pv!==undefined&&dv!==null){cmp++;if(Math.abs(parseFloat(pv)-dv)>0.051)bad++}})}
-  chk.innerHTML=bad===0?'<b class="ok">Matches the published analysis file.</b> All '+cmp+' corrected values (PM2.5 and the three gas channels) across '+rows.length+' readings agree with the file the map was built from.':'<b class="bad">Does not match the published file</b> ('+bad+' of '+cmp+' values differ).';}
- else chk.innerHTML='<span class="m">No published analysis file to compare with for this walk. The corrections above are calculated live from the file you chose. For a CSV that is not the Mvan walk, the walk start is the first GPS fix (or the 30th reading if there is none).</span>';
- document.getElementById('out').hidden=false;
- var gl=function(k){return gas[k]};
- chart('c_pm','PM2.5: raw vs humidity-corrected','µg/m³',xs,[{v:raw25,cls:'raw'},{v:cor,cls:'cor'}],start,{hline:500,hlabel:'sensor saturates above 500',zero:true,w:960,h:300});
- chart('c_no2a','NO2: raw sensor counts','ADC counts',xs,[{v:gl('no2').raw,cls:'raw'}],start,{zero:true});
- chart('c_no2b','NO2: % change vs rolling 15-minute baseline','% vs baseline',xs,[{v:gl('no2').rel,cls:'cor'}],start,{hline:0});
- chart('c_coa','CO: raw sensor counts','ADC counts',xs,[{v:gl('co').raw,cls:'raw'}],start,{zero:true});
- chart('c_cob','CO: % change vs rolling 15-minute baseline','% vs baseline',xs,[{v:gl('co').rel,cls:'cor'}],start,{hline:0});
- document.getElementById('runname').textContent=name+': '+rows.length+' readings, '+Math.round(xs[xs.length-1])+' minutes; the outdoor walk starts at reading '+start+' ('+Math.round(xs[start])+' minutes in).';
+ var R=rows,isMvan=name===MVAN;
+ var t0=new Date(R[0].timestamp.replace(' ','T')).getTime(),xs=R.map(function(r){return (new Date(r.timestamp.replace(' ','T')).getTime()-t0)/60000});
+ var start=isMvan?MVAN_START:0;if(!isMvan){for(var i=0;i<R.length;i++){if(R[i].gps_fix==='1'){start=i;break}}}start=Math.max(start,30);if(start>=R.length)start=0;
+ var raw25=R.map(function(r){return num(r,'pms_pm2_5')}),rh=R.map(function(r){return num(r,'bme280_rh_pct')});
+ var cor=raw25.map(function(v,i){return correctPM(v,rh[i])});
+ var gas={};[['no2','mics_no2_raw'],['co','mics_co_raw'],['nh3','mics_nh3_raw']].forEach(function(g){var raw=R.map(function(r){return num(r,g[1])}),o=gasRel(raw);o.raw=raw;gas[g[0]]=o});
+ S={rows:R,pub:published&&published.length===R.length?published:null,name:name,start:start,cor:cor,gas:gas,raw25:raw25,rh:rh,xs:xs,isMvan:isMvan};
+ $('rnrange').textContent='(1 to '+R.length+')';$('rn').max=R.length;
+ if(+$('rn').value>R.length||+$('rn').value<1)$('rn').value=Math.min(R.length,Math.max(1,start+100));
+ renderRaw();renderCompare();loadReading();renderPy();renderCharts(xs);
+ $('walkline').textContent=name+': '+R.length+' readings over '+Math.round(xs[xs.length-1])+' minutes. The outdoor walk starts at reading '+(start+1)+', '+Math.round(xs[start])+' minutes in, and the summaries use only the walk.';
 }
+function renderRaw(){var cols=[['timestamp','Time'],['pms_pm2_5','Raw PM2.5'],['bme280_rh_pct','Humidity %'],['mics_no2_raw','NO2 raw'],['mics_co_raw','CO raw'],['mics_nh3_raw','NH3 raw']],t='<tr><th class="n">#</th>';
+ cols.forEach(function(c){t+='<th'+(c[0]==='timestamp'?'':' class="n"')+'>'+c[1]+'</th>'});t+='</tr>';
+ S.rows.slice(0,6).forEach(function(r,i){t+='<tr><td class="n">'+(i+1)+'</td>';cols.forEach(function(c){var v=r[c[0]];t+=c[0]==='timestamp'?'<td>'+esc(v.replace('T',' '))+'</td>':'<td class="n">'+esc(v)+'</td>'});t+='</tr>'});
+ $('rawtable').innerHTML=t;
+ $('rawnote').textContent=S.rows.length+' readings in total, one every 10 seconds. Gas values are raw sensor counts, and no unit or concentration is claimed for them.'}
+function pubVal(i,k){if(!S.pub)return null;var v=S.pub[i][k];return v===''||v===undefined?null:parseFloat(v)}
+function buildCmp(){var out=[],stats={pm:{n:0,bad:0,max:0},no2:{n:0,bad:0,max:0},co:{n:0,bad:0,max:0},nh3:{n:0,bad:0,max:0}};
+ for(var i=0;i<S.rows.length;i++){var o={i:i,time:S.rows[i].timestamp.replace('T',' ').slice(11,19),raw:S.raw25[i],rh:S.rh[i],pm:S.cor[i],pmP:pubVal(i,'pm2_5_corrected_ugm3'),ok:true};
+  function chk(key,a,b,tol){if(a===null||b===null)return;var d=Math.abs(a-b);stats[key].n++;if(d>stats[key].max)stats[key].max=d;if(d>tol){stats[key].bad++;o.ok=false}}
+  chk('pm',o.pm,o.pmP,PM_TOL);
+  ['no2','co','nh3'].forEach(function(k){o[k]=S.gas[k].rel[i];o[k+'P']=pubVal(i,'mics_'+k+'_relative_pct');chk(k,o[k],o[k+'P'],GAS_TOL)});
+  out.push(o)}
+ return {rows:out,stats:stats}}
+function renderCompare(){var box=$('cmpsummary'),st=$('status');
+ if(!S.pub){S.cmp=null;box.innerHTML='<span class="m">There is no published file to compare with for this walk, so this check is skipped. The corrections are still calculated live from the file you chose.</span>';$('sample').innerHTML='';$('alltable').innerHTML='';$('alld').style.display='none';$('dl').style.display='none';
+  st.innerHTML='<b>Corrections calculated for '+esc(S.name)+'.</b><br><span class="m">There is no published file to compare with for your own data. See sections 1, 2, 4, and 6.</span>';return}
+ $('alld').style.display='';$('dl').style.display='';
+ var c=buildCmp();S.cmp=c;var tot=0,bad=0;['pm','no2','co','nh3'].forEach(function(k){tot+=c.stats[k].n;bad+=c.stats[k].bad});
+ var names={pm:'PM2.5',no2:'NO2',co:'CO',nh3:'NH3'},t='<table><tr><th>Value</th><th class="n">Compared</th><th class="n">Matching</th><th class="n">Largest difference</th></tr>';
+ ['pm','no2','co','nh3'].forEach(function(k){var s=c.stats[k];t+='<tr><td>'+names[k]+(k==='pm'?' corrected':' percent change')+'</td><td class="n">'+s.n+'</td><td class="n">'+(s.n-s.bad)+'</td><td class="n">'+s.max.toFixed(k==='pm'?3:3)+'</td></tr>'});
+ t+='<tr><th>All values</th><th class="n">'+tot+'</th><th class="n">'+(tot-bad)+'</th><th></th></tr></table><p class="m" style="margin:8px 0 0">A value matches when it agrees with the published file to its rounding: two decimals for PM2.5 and one for the gas percentages.</p>';
+ box.innerHTML=t;
+ st.innerHTML=bad===0?'<b class="ok">Verified: all '+tot.toLocaleString()+' corrected values match the published file.</b><ul><li>Every corrected PM2.5 and gas value on the '+S.rows.length+' readings of this walk agrees with the file the project\'s map was built from (section 3).</li><li>You can check any single reading by hand (section 4).</li><li>The summary agrees with the output of the project\'s Python code (section 5).</li></ul>':'<b class="bad">Does not match: '+bad+' of '+tot+' values differ from the published file.</b> See section 3 for which ones.';
+ // sample
+ var idx=[],cand=[];for(var i=S.start;i<c.rows.length;i++){var o=c.rows[i];if(o.pmP!==null&&o.co!==null&&o.coP!==null)cand.push(i)}
+ for(var k=0;k<10&&cand.length;k++)idx.push(cand[Math.floor(k*(cand.length-1)/9)]);
+ var s='<tr><th class="n">#</th><th>Time</th><th class="n">Raw PM2.5</th><th class="n">Humidity</th><th class="n">PM2.5 here</th><th class="n">PM2.5 file</th><th class="n">CO % here</th><th class="n">CO % file</th><th>Match</th></tr>';
+ idx.forEach(function(i){var o=c.rows[i];s+='<tr><td class="n">'+(i+1)+'</td><td>'+o.time+'</td><td class="n">'+fmt(o.raw,0)+'</td><td class="n">'+fmt(o.rh,1)+'</td><td class="n">'+fmt(o.pm,2)+'</td><td class="n">'+fmt(o.pmP,2)+'</td><td class="n">'+sgn(o.co,1)+'</td><td class="n">'+sgn(o.coP,1)+'</td><td>'+(o.ok?'<span class="ok">yes</span>':'<span class="bad">no</span>')+'</td></tr>'});
+ $('sample').innerHTML=s;$('alltable').innerHTML='';$('alld').open=false}
+function fillAll(){if(!S.cmp||$('alltable').innerHTML)return;var s='<tr><th class="n">#</th><th>Time</th><th class="n">Raw PM2.5</th><th class="n">Humidity</th><th class="n">PM2.5 here</th><th class="n">PM2.5 file</th><th class="n">NO2 here</th><th class="n">NO2 file</th><th class="n">CO here</th><th class="n">CO file</th><th class="n">NH3 here</th><th class="n">NH3 file</th><th>Match</th></tr>',a=[];
+ S.cmp.rows.forEach(function(o){a.push('<tr><td class="n">'+(o.i+1)+'</td><td>'+o.time+'</td><td class="n">'+fmt(o.raw,0)+'</td><td class="n">'+fmt(o.rh,1)+'</td><td class="n">'+fmt(o.pm,2)+'</td><td class="n">'+fmt(o.pmP,2)+'</td><td class="n">'+sgn(o.no2,1)+'</td><td class="n">'+sgn(o.no2P,1)+'</td><td class="n">'+sgn(o.co,1)+'</td><td class="n">'+sgn(o.coP,1)+'</td><td class="n">'+sgn(o.nh3,1)+'</td><td class="n">'+sgn(o.nh3P,1)+'</td><td>'+(o.ok?'yes':'<span class="bad">no</span>')+'</td></tr>')});
+ $('alltable').innerHTML=s+a.join('')}
+function download(){if(!S.cmp)return;var h='reading,time,raw_pm25,humidity,pm25_here,pm25_file,no2_here,no2_file,co_here,co_file,nh3_here,nh3_file,match\n',a=[h];
+ S.cmp.rows.forEach(function(o){a.push([o.i+1,o.time,o.raw,o.rh,o.pm===null?'':o.pm.toFixed(4),o.pmP===null?'':o.pmP,o.no2===null?'':o.no2.toFixed(4),o.no2P===null?'':o.no2P,o.co===null?'':o.co.toFixed(4),o.coP===null?'':o.coP,o.nh3===null?'':o.nh3.toFixed(4),o.nh3P===null?'':o.nh3P,o.ok?'yes':'no'].join(',')+'\n')});
+ var b=new Blob(a,{type:'text/csv'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='hatmosphere_demo_comparison.csv';document.body.appendChild(l);l.click();document.body.removeChild(l);setTimeout(function(){URL.revokeObjectURL(u)},1000)}
+// ---- check one reading ----
+function loadReading(){var n=Math.round(+$('rn').value);if(!S.rows||!(n>=1&&n<=S.rows.length))return;var i=n-1;$('rn').value=n;
+ $('in_raw').value=S.raw25[i]===null?'':S.raw25[i];$('in_rh').value=S.rh[i]===null?'':S.rh[i];S.loaded={i:i,raw:S.raw25[i],rh:S.rh[i]};calc();gasTable(i)}
+function calc(){var raw=$('in_raw').value===''?null:+$('in_raw').value,rh=$('in_rh').value===''?null:+$('in_rh').value,el=$('calc');
+ if(raw===null||rh===null){el.innerHTML='<div>Enter a raw PM2.5 and a humidity.</div>';return}
+ var a=0.524*raw,b=0.0862*rh,c=a-b+5.75,res=c<0?0:c,h='<div>0.524 &times; '+raw+' = '+a.toFixed(3)+'</div><div>0.0862 &times; '+rh+' = '+b.toFixed(3)+'</div><div>'+a.toFixed(3)+' &minus; '+b.toFixed(3)+' + 5.75 = '+c.toFixed(3)+(c<0?' (below 0, so set to 0)':'')+'</div><div><b>Corrected PM2.5 = '+res.toFixed(2)+' &micro;g/m&sup3;</b>'+(raw>500?' &nbsp;(raw is above 500, flagged saturated)':'')+'</div>';
+ var L=S.loaded;if(L&&L.raw===raw&&L.rh===rh&&S.pub){var p=pubVal(L.i,'pm2_5_corrected_ugm3');if(p!==null)h+='<div>Published file, reading '+(L.i+1)+': '+p.toFixed(2)+' &nbsp;<b class="'+(Math.abs(p-res)<=PM_TOL?'ok':'bad')+'">'+(Math.abs(p-res)<=PM_TOL?'matches':'does not match')+'</b></div>'}
+ else if(L&&S.pub)h+='<div class="m">You changed the inputs, so there is no published value to compare with. The arithmetic above is the same formula.</div>';
+ el.innerHTML=h}
+function gasTable(i){var t='<tr><th>Gas</th><th class="n">Raw count</th><th class="n">Readings in baseline</th><th class="n">Baseline (median)</th><th class="n">% change here</th><th class="n">% change in file</th></tr>';
+ [['no2','NO2'],['co','CO'],['nh3','NH3']].forEach(function(g){var G=S.gas[g[0]],p=pubVal(i,'mics_'+g[0]+'_relative_pct'),v=G.rel[i];
+  t+='<tr><td>'+g[1]+'</td><td class="n">'+fmt(G.raw[i],0)+'</td><td class="n">'+G.n[i]+'</td><td class="n">'+fmt(G.base[i],1)+'</td><td class="n">'+sgn(v,2)+'</td><td class="n">'+(S.pub?sgn(p,2):'n/a')+(S.pub&&v!==null&&p!==null?(Math.abs(p-v)<=GAS_TOL?' <span class="ok">(matches)</span>':' <span class="bad">(differs)</span>'):'')+'</td></tr>'});
+ $('gastable').innerHTML=t}
+// ---- python comparison ----
+function renderPy(){var el=$('pytable');
+ if(!S.isMvan){el.innerHTML='<tr><td class="m">The Python output above is for the Mvan walk, so there is nothing to compare for your own file.</td></tr>';return}
+ var w=function(a){return nn(a.slice(S.start))},sat=w(S.raw25).filter(function(v){return v>500}).length;
+ var rows=[['Median raw PM2.5',fmt(median(w(S.raw25)),1),PY.medRaw],['Median corrected PM2.5',fmt(median(w(S.cor)),1),PY.medCor],['Median humidity (%)',fmt(median(w(S.rh)),1),PY.medRH],['Readings flagged saturated',String(sat),PY.sat]];
+ [['no2','NO2'],['co','CO'],['nh3','NH3']].forEach(function(g){var r=w(S.gas[g[0]].raw),l=w(S.gas[g[0]].rel),P=PY[g[0]];
+  rows.push([g[1]+' raw count, first 60 walk readings',fmt(median(r.slice(0,60)),0),P[0]]);rows.push([g[1]+' raw count, last 60 walk readings',fmt(median(r.slice(-60)),0),P[1]]);
+  rows.push([g[1]+' % vs baseline, first 60',sgn(median(l.slice(0,60)),1),P[2].charAt(0)==='-'?P[2]:'+'+P[2].replace('+','')]);rows.push([g[1]+' % vs baseline, last 60',sgn(median(l.slice(-60)),1),P[3]])});
+ var t='<tr><th>Walk summary</th><th class="n">This page</th><th class="n">Python output</th><th>Same</th></tr>',all=true;
+ rows.forEach(function(r){var same=r[1]===r[2];if(!same)all=false;t+='<tr><td>'+r[0]+'</td><td class="n">'+r[1]+'</td><td class="n">'+r[2]+'</td><td>'+(same?'<span class="ok">yes</span>':'<span class="bad">no</span>')+'</td></tr>'});
+ el.innerHTML=t+'<tr><th colspan="4">'+(all?'Every line agrees.':'Some lines differ.')+'</th></tr>'}
+function renderCharts(xs){var s=S.start,g=S.gas;
+ chart('c_pm','PM2.5: raw vs humidity-corrected','µg/m³',xs,[{v:S.raw25,cls:'raw'},{v:S.cor,cls:'cor'}],s,{hline:500,hlabel:'sensor saturates above 500',zero:true,w:960,h:300});
+ chart('c_no2a','NO2: raw sensor counts','ADC counts',xs,[{v:g.no2.raw,cls:'raw'}],s,{zero:true});
+ chart('c_no2b','NO2: % change vs rolling 15-minute baseline','% vs baseline',xs,[{v:g.no2.rel,cls:'cor'}],s,{hline:0});
+ chart('c_coa','CO: raw sensor counts','ADC counts',xs,[{v:g.co.raw,cls:'raw'}],s,{zero:true});
+ chart('c_cob','CO: % change vs rolling 15-minute baseline','% vs baseline',xs,[{v:g.co.rel,cls:'cor'}],s,{hline:0})}
+// ---- wiring ----
+$('pyout').textContent=PYOUT;
+$('load').addEventListener('click',loadReading);$('rn').addEventListener('change',loadReading);
+$('in_raw').addEventListener('input',calc);$('in_rh').addEventListener('input',calc);
+$('alld').addEventListener('toggle',function(){if(this.open)fillAll()});$('dl').addEventListener('click',download);
 function get(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u);return r.text()})}
-Promise.all([get('mvan_raw.csv'),get('mvan_published_analysis.csv')]).then(function(a){run(parseCSV(a[0]),'mvan_raw.csv',parseCSV(a[1]))}).catch(function(e){document.getElementById('runname').textContent='Could not load the bundled walk ('+e.message+'). You can still choose a CSV below.'});
-document.getElementById('pick').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{var rows=parseCSV(rd.result);if(!rows.length||!('pms_pm2_5' in rows[0]))throw new Error('This does not look like a raw HATMOSPHERE run (no pms_pm2_5 column).');run(rows,f.name,null)}catch(err){document.getElementById('runname').textContent=err.message}};rd.readAsText(f)});
+Promise.all([get(MVAN),get('mvan_published_analysis.csv')]).then(function(a){run(parseCSV(a[0]),MVAN,parseCSV(a[1]))}).catch(function(e){$('status').innerHTML='<b class="bad">Could not load the walk data ('+esc(e.message)+').</b><br>If you opened this file straight from your computer, the browser blocks loading the data files. Open the page from the website instead, or run <code>python3 -m http.server</code> in this folder and visit <code>localhost:8000</code>. You can also use the Python version, <a href="demo.py">demo.py</a>.'});
+$('pick').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{var rows=parseCSV(rd.result);if(!rows.length||!('pms_pm2_5' in rows[0]))throw new Error('This does not look like a raw HATMOSPHERE run (no pms_pm2_5 column).');run(rows,f.name,null)}catch(err){$('status').innerHTML='<b class="bad">'+esc(err.message)+'</b>'}};rd.readAsText(f)});
 })();
 </script>
 </body></html>
