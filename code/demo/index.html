@@ -58,7 +58,7 @@ table.reading tr.big td.n,table.reading tr.big td:first-child{font-size:1.1rem;f
 <p class="crumbs"><a href="../">&larr; Code</a><a href="https://github.com/tgood112/Hatmosphere-full/tree/main/code/demo">Demo files on GitHub</a></p>
 
 <h1>Correction demo</h1>
-<p class="lead">The hat's particle sensor reads high in humid air, so the project corrects it before mapping. This page recalculates that correction from the raw data file and compares the result with the published file the map was built from. In the tables, <span class="c-raw">orange</span> is from the hat's data file, <span class="c-here">blue</span> is calculated on this page, and <span class="c-file">purple</span> is from the published file.</p>
+<p class="lead">The hat's particle sensor reads high in humid air, so the project corrects it. This page recalculates the correction from the raw data and compares it with the published file used for the map. <span class="c-raw">Orange</span> is raw data, <span class="c-here">blue</span> is calculated on this page, and <span class="c-file">purple</span> is the published file.</p>
 <noscript><p class="bad"><b>This page needs JavaScript to run the calculation.</b> The Python version in <a href="demo.py">demo.py</a> does the same thing without it.</p></noscript>
 <div class="status" id="status"><b>Loading the Mvan walk&hellip;</b></div>
 
@@ -66,31 +66,31 @@ table.reading tr.big td.n,table.reading tr.big td:first-child{font-size:1.1rem;f
 <p class="ctl"><button id="rand" type="button">Random reading</button> &nbsp; Reading number <input type="number" id="rn" min="1" value="400"> <button id="load" type="button">Load</button> <span class="m" id="rnrange"></span></p>
 <table class="reading">
 <colgroup><col class="k1"><col class="k2"><col class="k3"></colgroup>
-<tr><th>Quantity</th><th class="n">Value</th><th>Where it comes from</th></tr>
+<tr><th>Item</th><th class="n">Value</th><th>Source</th></tr>
 <tr><td>Raw PM2.5 (&micro;g/m&sup3;)</td><td class="n"><input type="number" id="in_raw" step="any" aria-label="Raw PM2.5"></td><td class="src c-raw" id="src_raw"></td></tr>
 <tr><td>Humidity (%)</td><td class="n"><input type="number" id="in_rh" step="any" aria-label="Humidity"></td><td class="src c-raw" id="src_rh"></td></tr>
-<tr class="big"><td class="c-here">Corrected PM2.5, calculated here</td><td class="n c-here" id="val_here"></td><td class="src c-here" id="src_here"></td></tr>
-<tr class="big"><td class="c-file">Corrected PM2.5, published file</td><td class="n c-file" id="val_file"></td><td class="src c-file" id="src_file"></td></tr>
+<tr class="big"><td class="c-here">Corrected PM2.5 (calculated)</td><td class="n c-here" id="val_here"></td><td class="src c-here" id="src_here"></td></tr>
+<tr class="big"><td class="c-file">Corrected PM2.5 (published)</td><td class="n c-file" id="val_file"></td><td class="src c-file" id="src_file"></td></tr>
 <tr><td>Difference</td><td class="n" id="val_diff"></td><td class="src" id="src_diff"></td></tr>
 </table>
-<p class="m" style="margin:0 0 6px">The two raw values can be edited, and the calculated row updates.</p>
+<p class="m" style="margin:0 0 6px">Raw values are editable.</p>
 
-<h3>Gas readings for the same reading</h3>
+<h3>Gas readings</h3>
 <div class="scroll"><table id="gastable"></table></div>
-<p class="m" style="margin:0">Each is the percent change from the median of the previous 90 readings.</p>
+<p class="m" style="margin:0">Percent change from the median of the previous 90 readings.</p>
 
-<h2>All readings<small>Every value in the walk against the published file</small></h2>
-<p>The map was built from a published file of corrected numbers. This recalculates every reading from the raw data and compares each value with the published one.</p>
+<h2>All readings</h2>
+<p>Recalculates every reading from the raw data and compares it with the published file.</p>
 <p class="ctl"><button id="runall" type="button">Compare all readings</button> <span class="m" id="cmpnote"></span></p>
 <div id="cmpwrap" style="display:none">
 <div id="cmpsummary"></div>
-<h3>Sample rows, spread across the walk</h3>
+<h3>Sample rows</h3>
 <div class="scroll"><table id="sample"></table></div>
 <details id="alld"><summary>Show every row</summary><div class="scroll tall"><table id="alltable"></table></div></details>
 <p style="margin:0"><button id="dl" type="button">Download this comparison as a CSV</button></p>
 </div>
 
-<h2>PM2.5 over the walk<small>Raw and corrected, same readings</small></h2>
+<h2>PM2.5 over the walk</h2>
 <p class="m" style="margin:0 0 6px">Orange is the raw reading and blue is the corrected value.</p>
 <div id="c_pm"></div>
 <p class="m">Grey band: the hat warming up indoors before the walk. <span id="walkline"></span></p>
@@ -235,10 +235,10 @@ function renderCompare(){var box=$('cmpsummary'),st=$('status');$('cmpwrap').sty
  // sample
  var idx=[],cand=[];for(var i=S.start;i<c.rows.length;i++){var o=c.rows[i];if(o.pmP!==null&&o.co!==null&&o.coP!==null)cand.push(i)}
  for(var k=0;k<10&&cand.length;k++)idx.push(cand[Math.floor(k*(cand.length-1)/9)]);
- var s='<tr><th class="n">#</th><th>Time</th><th class="n c-raw">Raw PM2.5</th><th class="n c-raw">Humidity</th><th class="n c-here">PM2.5 here</th><th class="n c-file">PM2.5 file</th><th class="n c-here">CO % here</th><th class="n c-file">CO % file</th><th>Same?</th></tr>';
+ var s='<tr><th class="n">#</th><th>Time</th><th class="n c-raw">Raw PM2.5</th><th class="n c-raw">Humidity</th><th class="n c-here">PM2.5 calc.</th><th class="n c-file">PM2.5 pub.</th><th class="n c-here">CO % calc.</th><th class="n c-file">CO % pub.</th><th>Match</th></tr>';
  idx.forEach(function(i){var o=c.rows[i];s+='<tr><td class="n">'+(i+1)+'</td><td>'+o.time+'</td><td class="n c-raw">'+fmt(o.raw,0)+'</td><td class="n c-raw">'+fmt(o.rh,1)+'</td><td class="n c-here">'+fmt(o.pm,2)+'</td><td class="n c-file">'+fmt(o.pmP,2)+'</td><td class="n c-here">'+sgn(o.co,1)+'</td><td class="n c-file">'+sgn(o.coP,1)+'</td><td>'+(o.ok?'<b class="ok">yes</b>':'<span class="bad">no</span>')+'</td></tr>'});
  $('sample').innerHTML=s;$('alltable').innerHTML='';$('alld').open=false}
-function fillAll(){if(!S.cmp||$('alltable').innerHTML)return;var s='<tr><th class="n">#</th><th>Time</th><th class="n c-raw">Raw PM2.5</th><th class="n c-raw">Humidity</th><th class="n c-here">PM2.5 here</th><th class="n c-file">PM2.5 file</th><th class="n c-here">NO2 here</th><th class="n c-file">NO2 file</th><th class="n c-here">CO here</th><th class="n c-file">CO file</th><th class="n c-here">NH3 here</th><th class="n c-file">NH3 file</th><th>Same?</th></tr>',a=[];
+function fillAll(){if(!S.cmp||$('alltable').innerHTML)return;var s='<tr><th class="n">#</th><th>Time</th><th class="n c-raw">Raw PM2.5</th><th class="n c-raw">Humidity</th><th class="n c-here">PM2.5 calc.</th><th class="n c-file">PM2.5 pub.</th><th class="n c-here">NO2 calc.</th><th class="n c-file">NO2 pub.</th><th class="n c-here">CO calc.</th><th class="n c-file">CO pub.</th><th class="n c-here">NH3 calc.</th><th class="n c-file">NH3 pub.</th><th>Match</th></tr>',a=[];
  S.cmp.rows.forEach(function(o){a.push('<tr><td class="n">'+(o.i+1)+'</td><td>'+o.time+'</td><td class="n c-raw">'+fmt(o.raw,0)+'</td><td class="n c-raw">'+fmt(o.rh,1)+'</td><td class="n c-here">'+fmt(o.pm,2)+'</td><td class="n c-file">'+fmt(o.pmP,2)+'</td><td class="n c-here">'+sgn(o.no2,1)+'</td><td class="n c-file">'+sgn(o.no2P,1)+'</td><td class="n c-here">'+sgn(o.co,1)+'</td><td class="n c-file">'+sgn(o.coP,1)+'</td><td class="n c-here">'+sgn(o.nh3,1)+'</td><td class="n c-file">'+sgn(o.nh3P,1)+'</td><td>'+(o.ok?'yes':'<span class="bad">no</span>')+'</td></tr>')});
  $('alltable').innerHTML=s+a.join('')}
 function download(){if(!S.cmp)return;var h='reading,time,raw_pm25,humidity,pm25_here,pm25_file,no2_here,no2_file,co_here,co_file,nh3_here,nh3_file,match\n',a=[h];
@@ -254,12 +254,12 @@ function calc(){var raw=$('in_raw').value===''?null:+$('in_raw').value,rh=$('in_
  var a=0.524*raw,b=0.0862*rh,c=a-b+5.75,res=c<0?0:c;
  vh.textContent=res.toFixed(2);
  sh.textContent='0.524 \u00d7 '+raw+' \u2212 0.0862 \u00d7 '+rh+' + 5.75 = '+c.toFixed(3)+(c<0?', below 0, set to 0':'')+(raw>500?'. Raw above 500, flagged saturated.':'');
- if(!S.pub){vf.textContent='n/a';sf.textContent='No published file for this data.';vd.textContent='';sd.textContent='';return}
+ if(!S.pub){vf.textContent='n/a';sf.textContent='No published file.';vd.textContent='';sd.textContent='';return}
  if(L&&L.raw===raw&&L.rh===rh){var p=pubVal(L.i,'pm2_5_corrected_ugm3');
-  if(p!==null){var d=res-p,ok=Math.abs(d)<=PM_TOL;vf.textContent=p.toFixed(2);sf.textContent=S.pubname+', line '+(L.i+2)+', column pm2_5_corrected_ugm3';vd.textContent=(d>=0?'+':'')+d.toFixed(3);sd.innerHTML=ok?'<b class="ok">Within rounding (two decimals)</b>':'<b class="bad">Does not match</b>';return}
-  vf.textContent='n/a';sf.textContent='The published file has no value for this reading.';vd.textContent='';sd.textContent='';return}
- vf.textContent='n/a';sf.textContent='The raw values were edited, so the file has nothing to compare.';vd.textContent='';sd.textContent=''}
-function gasTable(i){var t='<tr><th>Gas</th><th class="n c-raw">Raw count</th><th class="n">Readings in baseline</th><th class="n">Baseline (median)</th><th class="n c-here">Percent change, here</th><th class="n c-file">Percent change, file</th><th>Agree?</th></tr>';
+  if(p!==null){var d=res-p,ok=Math.abs(d)<=PM_TOL;vf.textContent=p.toFixed(2);sf.textContent=S.pubname+', line '+(L.i+2)+', column pm2_5_corrected_ugm3';vd.textContent=(d>=0?'+':'')+d.toFixed(3);sd.innerHTML=ok?'<b class="ok">Match</b>':'<b class="bad">No match</b>';return}
+  vf.textContent='n/a';sf.textContent='No value in the published file.';vd.textContent='';sd.textContent='';return}
+ vf.textContent='n/a';sf.textContent='Raw values edited, nothing to compare.';vd.textContent='';sd.textContent=''}
+function gasTable(i){var t='<tr><th>Gas</th><th class="n c-raw">Raw count</th><th class="n">Readings in baseline</th><th class="n">Baseline (median)</th><th class="n c-here">Percent change (calculated)</th><th class="n c-file">Percent change (published)</th><th>Match</th></tr>';
  [['no2','NO2'],['co','CO'],['nh3','NH3']].forEach(function(g){var G=S.gas[g[0]],p=pubVal(i,'mics_'+g[0]+'_relative_pct'),v=G.rel[i],ag=S.pub&&v!==null&&p!==null?(Math.abs(p-v)<=GAS_TOL?'<b class="ok">yes</b>':'<b class="bad">no</b>'):'';
   t+='<tr><td>'+g[1]+'</td><td class="n c-raw">'+fmt(G.raw[i],0)+'</td><td class="n">'+G.n[i]+'</td><td class="n">'+fmt(G.base[i],1)+'</td><td class="n c-here">'+sgn(v,2)+'</td><td class="n c-file">'+(S.pub?sgn(p,2):'n/a')+'</td><td>'+ag+'</td></tr>'});
  $('gastable').innerHTML=t}
@@ -271,7 +271,7 @@ function renderPy(){var el=$('pytable');
  [['no2','NO2'],['co','CO'],['nh3','NH3']].forEach(function(g){var r=w(S.gas[g[0]].raw),l=w(S.gas[g[0]].rel),P=PY[g[0]];
   rows.push([g[1]+' raw count, first 60 walk readings',fmt(median(r.slice(0,60)),0),P[0]]);rows.push([g[1]+' raw count, last 60 walk readings',fmt(median(r.slice(-60)),0),P[1]]);
   rows.push([g[1]+' % vs baseline, first 60',sgn(median(l.slice(0,60)),1),P[2].charAt(0)==='-'?P[2]:'+'+P[2].replace('+','')]);rows.push([g[1]+' % vs baseline, last 60',sgn(median(l.slice(-60)),1),P[3]])});
- var t='<tr><th>Walk summary</th><th class="n c-here">This page</th><th class="n">Python output</th><th>Same?</th></tr>',all=true;
+ var t='<tr><th>Walk summary</th><th class="n c-here">This page</th><th class="n">Python output</th><th>Match</th></tr>',all=true;
  rows.forEach(function(r){var same=r[1]===r[2];if(!same)all=false;t+='<tr><td>'+r[0]+'</td><td class="n">'+r[1]+'</td><td class="n">'+r[2]+'</td><td>'+(same?'<span class="ok">yes</span>':'<span class="bad">no</span>')+'</td></tr>'});
  el.innerHTML=t+'<tr><th colspan="4">'+(all?'Every line agrees.':'Some lines differ.')+'</th></tr>'}
 function renderCharts(xs){var s=S.start,g=S.gas;
