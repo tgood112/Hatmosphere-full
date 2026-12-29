@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HATMOSPHERE correction demo</title>
 <style>
-:root{--bg:#fff;--fg:#111;--muted:#444;--line:#c9c9c9;--accent:#0b4f9c;--code:#f4f4f4;--raw:#777;--cor:#1f66c2;--band:#e9e9e9;--ok:#14692c;--bad:#a3201a;--font:Georgia,"Times New Roman",Times,serif;--mono:ui-monospace,Menlo,Consolas,monospace}
-@media (prefers-color-scheme: dark){:root{--bg:#111;--fg:#eee;--muted:#bbb;--line:#3a3a3a;--accent:#8ab8f0;--code:#1b1b1b;--raw:#999;--cor:#6aa6ee;--band:#262626;--ok:#6fd08c;--bad:#ff8a80}}
+:root{--rawc:#b45309;--rawbg:#fdf0dc;--calc:#1f66c2;--calcbg:#e4eefb;--filec:#6b3fa0;--filebg:#efe8f8;--okbg:#e2f3e7;--bg:#fff;--fg:#111;--muted:#444;--line:#c9c9c9;--accent:#0b4f9c;--code:#f4f4f4;--raw:#b45309;--cor:#1f66c2;--band:#e9e9e9;--ok:#14692c;--bad:#a3201a;--font:Georgia,"Times New Roman",Times,serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root{--rawc:#f0a64a;--rawbg:#3a2a12;--calc:#7db4f5;--calcbg:#14263d;--filec:#c4a3f0;--filebg:#2a1f3d;--okbg:#14301c;--bg:#111;--fg:#eee;--muted:#bbb;--line:#3a3a3a;--accent:#8ab8f0;--code:#1b1b1b;--raw:#f0a64a;--cor:#7db4f5;--band:#262626;--ok:#6fd08c;--bad:#ff8a80}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 var(--font)}
 button,input,select,summary,table,svg text{font-family:var(--font)}
@@ -40,12 +40,34 @@ input[type=number]{width:7.5em;font-size:1rem;padding:4px 6px;border:1px solid v
 button,.btn{font-size:.95rem;padding:6px 12px;border:1px solid var(--fg);background:var(--bg);color:var(--fg);cursor:pointer}
 button:hover{background:var(--code)}
 details{margin:0 0 14px}summary{cursor:pointer;color:var(--accent);margin-bottom:8px}
-.calc{font-family:var(--mono);font-size:.9rem;line-height:1.7}
-.calc div{margin:0}
+#calc{font-family:var(--mono);font-size:.9rem;line-height:1.7}
+#calc div{margin:0}
 svg{width:100%;height:auto;display:block}svg text{font-size:11px;fill:var(--muted)}
 svg .ttl{font-weight:700;fill:var(--fg);font-size:12.5px}svg .ax{stroke:var(--line)}svg .band{fill:var(--band)}
-svg .raw{fill:none;stroke:var(--raw);stroke-width:1.3}svg .cor{fill:none;stroke:var(--cor);stroke-width:1.7}
-.files li{margin:4px 0}.panel{border:2px solid var(--fg);padding:16px 18px;margin:22px 0}.panel h2{border:0;margin:0 0 10px;padding:0;font-size:1.2rem}.panel h3{margin:16px 0 6px}.rawline{background:var(--code);border:1px solid var(--line);padding:8px 10px;margin:0;overflow-x:auto;white-space:nowrap}details.more{border-top:1px solid var(--line);padding:10px 0 2px;margin:0}details.more>summary{font-weight:700;color:var(--fg);margin-bottom:10px}#rand{font-weight:700}
+svg .raw{fill:none;stroke:var(--raw);stroke-width:1.4}svg .cor{fill:none;stroke:var(--cor);stroke-width:1.7}
+.files li{margin:4px 0}
+.legend{display:flex;flex-wrap:wrap;gap:8px 10px;margin:14px 0 4px;font-size:.92rem}
+.chip{display:inline-block;padding:3px 10px;border:2px solid;font-weight:700}
+.chip.raw,.tag.raw{color:var(--rawc);background:var(--rawbg);border-color:var(--rawc)}
+.chip.calc,.tag.calc{color:var(--calc);background:var(--calcbg);border-color:var(--calc)}
+.chip.file,.tag.file{color:var(--filec);background:var(--filebg);border-color:var(--filec)}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:8px;align-items:stretch;margin:12px 0 4px}
+.arrow{align-self:center;font-size:1.6rem;color:var(--muted)}
+.cell{border:2px solid;padding:10px 12px;min-width:0}
+.cell.raw{border-color:var(--rawc);background:var(--rawbg)}.cell.calc{border-color:var(--calc);background:var(--calcbg)}.cell.file{border-color:var(--filec);background:var(--filebg)}
+.tag{display:block;font-weight:700;font-size:.82rem;letter-spacing:.04em;text-transform:uppercase;margin:-10px -12px 10px;padding:4px 12px;border:0;border-bottom:2px solid}
+.cell .big{font-size:1.9rem;font-weight:700;line-height:1.15;margin:8px 0 2px}
+.cell.calc .big{color:var(--calc)}.cell.file .big{color:var(--filec)}
+.cell label{display:block;margin:0 0 8px}.cell input[type=number]{width:100%;max-width:9em}
+.cell #calc{font-size:.84rem}
+.badge{display:inline-block;padding:2px 10px;font-weight:700;border:2px solid}
+.badge.ok{color:var(--ok);background:var(--okbg);border-color:var(--ok)}.badge.bad{color:var(--bad);border-color:var(--bad)}
+.rawline{overflow-wrap:anywhere;white-space:normal;font-size:.8rem}
+th.c-raw{color:var(--rawc);background:var(--rawbg);border-bottom-color:var(--rawc)}th.c-here{color:var(--calc);background:var(--calcbg);border-bottom-color:var(--calc)}th.c-file{color:var(--filec);background:var(--filebg);border-bottom-color:var(--filec)}
+td.c-raw{background:var(--rawbg)}td.c-here{background:var(--calcbg)}td.c-file{background:var(--filebg)}
+td.c-raw,td.c-here,td.c-file,th.c-raw,th.c-here,th.c-file{padding-left:8px;padding-right:8px}
+.num{display:inline-block;min-width:1.7em;height:1.7em;line-height:1.7em;text-align:center;background:var(--fg);color:var(--bg);font-size:.95rem;margin-right:8px}
+@media (max-width:760px){.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}}.panel{border:2px solid var(--fg);padding:16px 18px;margin:22px 0}.panel h2{border:0;margin:0 0 10px;padding:0;font-size:1.2rem}.panel h3{margin:16px 0 6px}.rawline{background:var(--code);border:1px solid var(--line);padding:8px 10px;margin:0;}details.more{border-top:1px solid var(--line);padding:10px 0 2px;margin:0}details.more>summary{font-weight:700;color:var(--fg);margin-bottom:10px}#rand{font-weight:700}
 </style></head><body>
 <nav id="back-bar" aria-label="Back to contents"><a href="../../contents/">&larr; Contents</a><span>HATMOSPHERE</span></nav><div id="back-bar-spacer"></div>
 <main>
@@ -56,20 +78,31 @@ svg .raw{fill:none;stroke:var(--raw);stroke-width:1.3}svg .cor{fill:none;stroke:
 <noscript><p class="bad"><b>This page needs JavaScript to run the calculation.</b> The Python version in <a href="demo.py">demo.py</a> does the same thing without it.</p></noscript>
 <div class="status" id="status"><b>Loading the Mvan walk&hellip;</b></div>
 
+<div class="legend"><span class="chip raw">Orange: from the hat</span><span class="chip calc">Blue: calculated on this page</span><span class="chip file">Purple: from the published file</span></div>
+
 <div class="panel">
-<h2>1. Take a real reading</h2>
+<h2><span class="num">1</span>Take a real reading</h2>
 <p style="margin:0 0 10px"><button id="rand" type="button">Pick a random reading from the walk</button> &nbsp;or reading number <input type="number" id="rn" min="1" value="400"> <button id="load" type="button">Load</button> <span class="m" id="rnrange"></span></p>
-<p class="mono rawline" id="rawline"></p>
-<p style="margin:10px 0 6px"><label>Raw PM2.5 (&micro;g/m&sup3;) <input type="number" id="in_raw" step="any"></label>
-<label>Humidity (%) <input type="number" id="in_rh" step="any"></label> <span class="m">Both come from the file. Change either one.</span></p>
-<div class="calc" id="calc"></div>
+<div class="flow">
+<div class="cell raw"><span class="tag raw">From the hat</span>
+<p class="mono rawline" id="rawline" style="margin:0 0 10px"></p>
+<label>Raw PM2.5 (&micro;g/m&sup3;)<input type="number" id="in_raw" step="any"></label>
+<label>Humidity (%)<input type="number" id="in_rh" step="any"></label>
+<span class="m" style="font-size:.88rem">Filled from the file. Change either one.</span></div>
+<div class="arrow" aria-hidden="true">&rarr;</div>
+<div class="cell calc"><span class="tag calc">Calculated here</span>
+<div class="calc" id="calc"></div><div class="big" id="bigres"></div></div>
+<div class="arrow" aria-hidden="true">&rarr;</div>
+<div class="cell file"><span class="tag file">In the published file</span>
+<div id="pubbox"></div></div>
+</div>
 <h3>The gas readings for the same moment</h3>
 <div class="scroll"><table id="gastable"></table></div>
-<p class="m" style="margin:0">Percent change from the median of the previous 90 readings. The last column is what the published file says.</p>
+<p class="m" style="margin:0">Percent change from the median of the previous 90 readings. Orange is the raw count from the hat, blue is calculated here, and purple is the published file's value.</p>
 </div>
 
 <div class="panel">
-<h2>2. Run it on the whole walk</h2>
+<h2><span class="num">2</span>Run it on the whole walk</h2>
 <p style="margin:0 0 10px">The project's map was built from a published file of corrected numbers. This recalculates every reading in the walk from the raw data and sets each value next to the published one.</p>
 <p style="margin:0 0 10px"><button id="runall" type="button">Compare all readings with the published file</button> <span class="m" id="cmpnote"></span></p>
 <div id="cmpwrap" style="display:none">
@@ -81,7 +114,8 @@ svg .raw{fill:none;stroke:var(--raw);stroke-width:1.3}svg .cor{fill:none;stroke:
 </div>
 </div>
 
-<h2>What the correction does<small>The same walk, raw against corrected</small></h2>
+<h2><span class="num">3</span>What the correction does<small>The same walk, raw against corrected</small></h2>
+<div class="legend" style="margin-top:0"><span class="chip raw">Raw reading from the hat</span><span class="chip calc">Corrected, calculated here</span></div>
 <div id="c_pm"></div>
 <p class="m">Grey band: the hat warming up indoors before the walk. <span id="walkline"></span></p>
 
@@ -225,11 +259,11 @@ function renderCompare(){var box=$('cmpsummary'),st=$('status');$('cmpwrap').sty
  // sample
  var idx=[],cand=[];for(var i=S.start;i<c.rows.length;i++){var o=c.rows[i];if(o.pmP!==null&&o.co!==null&&o.coP!==null)cand.push(i)}
  for(var k=0;k<10&&cand.length;k++)idx.push(cand[Math.floor(k*(cand.length-1)/9)]);
- var s='<tr><th class="n">#</th><th>Time</th><th class="n">Raw PM2.5</th><th class="n">Humidity</th><th class="n">PM2.5 here</th><th class="n">PM2.5 file</th><th class="n">CO % here</th><th class="n">CO % file</th><th>Match</th></tr>';
- idx.forEach(function(i){var o=c.rows[i];s+='<tr><td class="n">'+(i+1)+'</td><td>'+o.time+'</td><td class="n">'+fmt(o.raw,0)+'</td><td class="n">'+fmt(o.rh,1)+'</td><td class="n">'+fmt(o.pm,2)+'</td><td class="n">'+fmt(o.pmP,2)+'</td><td class="n">'+sgn(o.co,1)+'</td><td class="n">'+sgn(o.coP,1)+'</td><td>'+(o.ok?'<span class="ok">yes</span>':'<span class="bad">no</span>')+'</td></tr>'});
+ var s='<tr><th class="n">#</th><th>Time</th><th class="n c-raw">Raw PM2.5</th><th class="n c-raw">Humidity</th><th class="n c-here">PM2.5 here</th><th class="n c-file">PM2.5 file</th><th class="n c-here">CO % here</th><th class="n c-file">CO % file</th><th>Same?</th></tr>';
+ idx.forEach(function(i){var o=c.rows[i];s+='<tr><td class="n">'+(i+1)+'</td><td>'+o.time+'</td><td class="n c-raw">'+fmt(o.raw,0)+'</td><td class="n c-raw">'+fmt(o.rh,1)+'</td><td class="n c-here">'+fmt(o.pm,2)+'</td><td class="n c-file">'+fmt(o.pmP,2)+'</td><td class="n c-here">'+sgn(o.co,1)+'</td><td class="n c-file">'+sgn(o.coP,1)+'</td><td>'+(o.ok?'<b class="ok">yes</b>':'<span class="bad">no</span>')+'</td></tr>'});
  $('sample').innerHTML=s;$('alltable').innerHTML='';$('alld').open=false}
-function fillAll(){if(!S.cmp||$('alltable').innerHTML)return;var s='<tr><th class="n">#</th><th>Time</th><th class="n">Raw PM2.5</th><th class="n">Humidity</th><th class="n">PM2.5 here</th><th class="n">PM2.5 file</th><th class="n">NO2 here</th><th class="n">NO2 file</th><th class="n">CO here</th><th class="n">CO file</th><th class="n">NH3 here</th><th class="n">NH3 file</th><th>Match</th></tr>',a=[];
- S.cmp.rows.forEach(function(o){a.push('<tr><td class="n">'+(o.i+1)+'</td><td>'+o.time+'</td><td class="n">'+fmt(o.raw,0)+'</td><td class="n">'+fmt(o.rh,1)+'</td><td class="n">'+fmt(o.pm,2)+'</td><td class="n">'+fmt(o.pmP,2)+'</td><td class="n">'+sgn(o.no2,1)+'</td><td class="n">'+sgn(o.no2P,1)+'</td><td class="n">'+sgn(o.co,1)+'</td><td class="n">'+sgn(o.coP,1)+'</td><td class="n">'+sgn(o.nh3,1)+'</td><td class="n">'+sgn(o.nh3P,1)+'</td><td>'+(o.ok?'yes':'<span class="bad">no</span>')+'</td></tr>')});
+function fillAll(){if(!S.cmp||$('alltable').innerHTML)return;var s='<tr><th class="n">#</th><th>Time</th><th class="n c-raw">Raw PM2.5</th><th class="n c-raw">Humidity</th><th class="n c-here">PM2.5 here</th><th class="n c-file">PM2.5 file</th><th class="n c-here">NO2 here</th><th class="n c-file">NO2 file</th><th class="n c-here">CO here</th><th class="n c-file">CO file</th><th class="n c-here">NH3 here</th><th class="n c-file">NH3 file</th><th>Same?</th></tr>',a=[];
+ S.cmp.rows.forEach(function(o){a.push('<tr><td class="n">'+(o.i+1)+'</td><td>'+o.time+'</td><td class="n c-raw">'+fmt(o.raw,0)+'</td><td class="n c-raw">'+fmt(o.rh,1)+'</td><td class="n c-here">'+fmt(o.pm,2)+'</td><td class="n c-file">'+fmt(o.pmP,2)+'</td><td class="n c-here">'+sgn(o.no2,1)+'</td><td class="n c-file">'+sgn(o.no2P,1)+'</td><td class="n c-here">'+sgn(o.co,1)+'</td><td class="n c-file">'+sgn(o.coP,1)+'</td><td class="n c-here">'+sgn(o.nh3,1)+'</td><td class="n c-file">'+sgn(o.nh3P,1)+'</td><td>'+(o.ok?'yes':'<span class="bad">no</span>')+'</td></tr>')});
  $('alltable').innerHTML=s+a.join('')}
 function download(){if(!S.cmp)return;var h='reading,time,raw_pm25,humidity,pm25_here,pm25_file,no2_here,no2_file,co_here,co_file,nh3_here,nh3_file,match\n',a=[h];
  S.cmp.rows.forEach(function(o){a.push([o.i+1,o.time,o.raw,o.rh,o.pm===null?'':o.pm.toFixed(4),o.pmP===null?'':o.pmP,o.no2===null?'':o.no2.toFixed(4),o.no2P===null?'':o.no2P,o.co===null?'':o.co.toFixed(4),o.coP===null?'':o.coP,o.nh3===null?'':o.nh3.toFixed(4),o.nh3P===null?'':o.nh3P,o.ok?'yes':'no'].join(',')+'\n')});
@@ -238,15 +272,19 @@ function download(){if(!S.cmp)return;var h='reading,time,raw_pm25,humidity,pm25_
 function loadReading(){var n=Math.round(+$('rn').value);if(!S.rows||!(n>=1&&n<=S.rows.length))return;var i=n-1;$('rn').value=n;
  $('rawline').textContent=S.name+', line '+(n+1)+' (reading '+n+'):  time '+S.rows[i].timestamp.replace('T',' ').slice(11,19)+',  pms_pm2_5 = '+S.rows[i].pms_pm2_5+',  bme280_rh_pct = '+S.rows[i].bme280_rh_pct;
  $('in_raw').value=S.raw25[i]===null?'':S.raw25[i];$('in_rh').value=S.rh[i]===null?'':S.rh[i];S.loaded={i:i,raw:S.raw25[i],rh:S.rh[i]};calc();gasTable(i)}
-function calc(){var raw=$('in_raw').value===''?null:+$('in_raw').value,rh=$('in_rh').value===''?null:+$('in_rh').value,el=$('calc');
- if(raw===null||rh===null){el.innerHTML='<div>Enter a raw PM2.5 and a humidity.</div>';return}
- var a=0.524*raw,b=0.0862*rh,c=a-b+5.75,res=c<0?0:c,h='<div>0.524 &times; '+raw+' = '+a.toFixed(3)+'</div><div>0.0862 &times; '+rh+' = '+b.toFixed(3)+'</div><div>'+a.toFixed(3)+' &minus; '+b.toFixed(3)+' + 5.75 = '+c.toFixed(3)+(c<0?' (below 0, so set to 0)':'')+'</div><div><b>Corrected PM2.5 = '+res.toFixed(2)+' &micro;g/m&sup3;</b>'+(raw>500?' &nbsp;(raw is above 500, flagged saturated)':'')+'</div>';
- var L=S.loaded;if(L&&L.raw===raw&&L.rh===rh&&S.pub){var p=pubVal(L.i,'pm2_5_corrected_ugm3');if(p!==null)h+='<div>Published file, reading '+(L.i+1)+': '+p.toFixed(2)+' &nbsp;<b class="'+(Math.abs(p-res)<=PM_TOL?'ok':'bad')+'">'+(Math.abs(p-res)<=PM_TOL?'matches':'does not match')+'</b></div>'}
- else if(L&&S.pub)h+='<div class="m">You changed the inputs, so there is no published value to compare with. The arithmetic above is the same formula.</div>';
- el.innerHTML=h}
-function gasTable(i){var t='<tr><th>Gas</th><th class="n">Raw count</th><th class="n">Readings in baseline</th><th class="n">Baseline (median)</th><th class="n">% change here</th><th class="n">% change in file</th></tr>';
+function calc(){var raw=$('in_raw').value===''?null:+$('in_raw').value,rh=$('in_rh').value===''?null:+$('in_rh').value,el=$('calc'),big=$('bigres'),pb=$('pubbox');
+ if(raw===null||rh===null){el.innerHTML='<div>Enter a raw PM2.5 and a humidity.</div>';big.innerHTML='';pb.innerHTML='';return}
+ var a=0.524*raw,b=0.0862*rh,c=a-b+5.75,res=c<0?0:c;
+ el.innerHTML='<div>0.524 &times; '+raw+' = '+a.toFixed(3)+'</div><div>0.0862 &times; '+rh+' = '+b.toFixed(3)+'</div><div>'+a.toFixed(3)+' &minus; '+b.toFixed(3)+' + 5.75 = '+c.toFixed(3)+(c<0?' (below 0, so set to 0)':'')+'</div>';
+ big.innerHTML=res.toFixed(2)+' <span style="font-size:.9rem;font-weight:400">&micro;g/m&sup3;</span>'+(raw>500?'<div style="font-size:.85rem;font-weight:400">Raw is above 500, so this reading is flagged saturated.</div>':'');
+ var L=S.loaded;
+ if(L&&L.raw===raw&&L.rh===rh&&S.pub){var p=pubVal(L.i,'pm2_5_corrected_ugm3');
+  if(p!==null){var ok=Math.abs(p-res)<=PM_TOL;pb.innerHTML='<div class="m" style="font-size:.88rem">Reading '+(L.i+1)+'</div><div class="big">'+p.toFixed(2)+' <span style="font-size:.9rem;font-weight:400">&micro;g/m&sup3;</span></div><p style="margin:8px 0 0"><span class="badge '+(ok?'ok':'bad')+'">'+(ok?'Same value':'Different value')+'</span></p>';return}
+  pb.innerHTML='<p class="m" style="margin:0">The published file has no value for this reading.</p>';return}
+ pb.innerHTML=S.pub?'<p class="m" style="margin:0">You changed the inputs, so the file has nothing to compare with. The arithmetic is the same formula.</p>':'<p class="m" style="margin:0">There is no published file for your own data.</p>'}
+function gasTable(i){var t='<tr><th>Gas</th><th class="n c-raw">Raw count (hat)</th><th class="n">Readings in baseline</th><th class="n">Baseline (median)</th><th class="n c-here">% change (here)</th><th class="n c-file">% change (file)</th></tr>';
  [['no2','NO2'],['co','CO'],['nh3','NH3']].forEach(function(g){var G=S.gas[g[0]],p=pubVal(i,'mics_'+g[0]+'_relative_pct'),v=G.rel[i];
-  t+='<tr><td>'+g[1]+'</td><td class="n">'+fmt(G.raw[i],0)+'</td><td class="n">'+G.n[i]+'</td><td class="n">'+fmt(G.base[i],1)+'</td><td class="n">'+sgn(v,2)+'</td><td class="n">'+(S.pub?sgn(p,2):'n/a')+(S.pub&&v!==null&&p!==null?(Math.abs(p-v)<=GAS_TOL?' <span class="ok">(matches)</span>':' <span class="bad">(differs)</span>'):'')+'</td></tr>'});
+  t+='<tr><td><b>'+g[1]+'</b></td><td class="n c-raw">'+fmt(G.raw[i],0)+'</td><td class="n">'+G.n[i]+'</td><td class="n">'+fmt(G.base[i],1)+'</td><td class="n c-here">'+sgn(v,2)+'</td><td class="n c-file">'+(S.pub?sgn(p,2):'n/a')+(S.pub&&v!==null&&p!==null?(Math.abs(p-v)<=GAS_TOL?' <b class="ok">same</b>':' <b class="bad">differs</b>'):'')+'</td></tr>'});
  $('gastable').innerHTML=t}
 // ---- python comparison ----
 function renderPy(){var el=$('pytable');
@@ -256,7 +294,7 @@ function renderPy(){var el=$('pytable');
  [['no2','NO2'],['co','CO'],['nh3','NH3']].forEach(function(g){var r=w(S.gas[g[0]].raw),l=w(S.gas[g[0]].rel),P=PY[g[0]];
   rows.push([g[1]+' raw count, first 60 walk readings',fmt(median(r.slice(0,60)),0),P[0]]);rows.push([g[1]+' raw count, last 60 walk readings',fmt(median(r.slice(-60)),0),P[1]]);
   rows.push([g[1]+' % vs baseline, first 60',sgn(median(l.slice(0,60)),1),P[2].charAt(0)==='-'?P[2]:'+'+P[2].replace('+','')]);rows.push([g[1]+' % vs baseline, last 60',sgn(median(l.slice(-60)),1),P[3]])});
- var t='<tr><th>Walk summary</th><th class="n">This page</th><th class="n">Python output</th><th>Same</th></tr>',all=true;
+ var t='<tr><th>Walk summary</th><th class="n c-here">This page</th><th class="n">Python output</th><th>Same?</th></tr>',all=true;
  rows.forEach(function(r){var same=r[1]===r[2];if(!same)all=false;t+='<tr><td>'+r[0]+'</td><td class="n">'+r[1]+'</td><td class="n">'+r[2]+'</td><td>'+(same?'<span class="ok">yes</span>':'<span class="bad">no</span>')+'</td></tr>'});
  el.innerHTML=t+'<tr><th colspan="4">'+(all?'Every line agrees.':'Some lines differ.')+'</th></tr>'}
 function renderCharts(xs){var s=S.start,g=S.gas;
