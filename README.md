@@ -7,7 +7,7 @@ A Raspberry Pi Zero 2 W air quality monitor built around a baseball cap and worn
 ## For reviewers: where to look
 
 1. **The code:** [`code/`](code/). A table of every script, in the order the data moves through them, is in [`code/README.md`](code/README.md).
-2. **The working demonstration:** [`code/demo/`](code/demo/). It runs the real correction code on one walk. Run it in your browser at https://tgood112.github.io/Hatmosphere-full/code/demo/ or in Python with `python3 demo.py` (details in [`code/demo/README.md`](code/demo/README.md)).
+2. **The working demonstration:** [`code/demo/`](code/demo/). The Python version runs the real correction code on one walk. The browser page does the same calculation with a JavaScript copy of the formulas and compares every value with the published file. Browser: https://tgood112.github.io/Hatmosphere-full/code/demo/. Python: `python3 demo.py` (details in [`code/demo/README.md`](code/demo/README.md)).
 3. **Who did what:** the [Authorship section](#authorship) below and the [acknowledgements page](ack/).
 
 ## Code

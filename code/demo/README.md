@@ -2,7 +2,7 @@
 
 Runs the project's real correction code (`correct_data.py`, unchanged) on one walk, Mvan in Yaoundé, and shows raw readings next to corrected ones. It also checks its own output against the analysis file used for the published map.
 
-**In your browser, nothing to install:** https://tgood112.github.io/Hatmosphere-full/code/demo/
+**In your browser, nothing to install:** https://tgood112.github.io/Hatmosphere-full/code/demo/ (a JavaScript copy of the formulas, checked against the published file one reading at a time or all at once)
 
 **In Python:**
 
