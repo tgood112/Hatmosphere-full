@@ -73,7 +73,7 @@ print(f"  median raw            {med(walk(raw25)):7.1f}")
 print(f"  median corrected      {med(walk(cor25)):7.1f}   (corrected = 0.524*raw - 0.0862*RH + 5.75)")
 print(f"  median humidity       {med(walk(rh)):7.1f} %  <- high humidity makes the sensor over-read")
 print(f"  rows flagged saturated (raw > 500): {sum(1 for p in walk(pm) if p[4] and 'SATURATED' in p[4])}")
-print("\nGAS (MiCS-6814, raw ADC counts; no absolute ppm is claimed; the sensor also drifts upward during the indoor warm-up, shown in grey on the chart)")
+print("\nGAS (MiCS-6814, raw ADC counts; no absolute ppm is claimed; the sensor also drifts upward during the indoor warm-up, shown in gray on the chart)")
 for label, (raw, rel) in gas.items():
     a, b = head_tail(walk(raw))
     ra, rb = head_tail(walk(rel))

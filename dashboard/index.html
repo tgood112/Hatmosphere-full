@@ -132,7 +132,7 @@ body{padding-inline:16px;padding-block:24px 40px;line-height:1.4}
     <div class="hx-card">
       <h2>PM2.5, raw and corrected</h2>
       <div class="hx-chart" id="hx-pm" data-source="series"></div>
-      <p class="hx-note">The grey band is the time before the outdoor walk, while the sensors warmed up, usually indoors. The dashed line marks the top of the Moderate band.</p>
+      <p class="hx-note">The gray band is the time before the outdoor walk, while the sensors warmed up, usually indoors. The dashed line marks the top of the Moderate band.</p>
     </div>
 
     <div class="hx-card">
@@ -399,7 +399,7 @@ body{padding-inline:16px;padding-block:24px 40px;line-height:1.4}
     let w = W - 2 * pad, h = w * spany / spanx;
     if (h > maxH) { h = maxH; w = h * spanx / spany; }
     const H = h + 2 * pad;
-    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', '0 0 ' + W + ' ' + H).attr('role', 'img').attr('aria-label', 'Track of the walk coloured by PM2.5');
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', '0 0 ' + W + ' ' + H).attr('role', 'img').attr('aria-label', 'Track of the walk colored by PM2.5');
     const ox = (W - w) / 2;
     const sx = d3.scaleLinear().domain(ex).range([ox, ox + w]), sy = d3.scaleLinear().domain(ey).range([pad + h, pad]);
     const line = d3.line().x(function (p) { return sx(p.x); }).y(function (p) { return sy(p.y); });
@@ -484,7 +484,7 @@ body{padding-inline:16px;padding-block:24px 40px;line-height:1.4}
           refs: [{ y: 0, label: 'baseline' }], endLabels: true, yFmt: function (v) { return (v > 0 ? '+' : '') + f0(v) + '%'; } });
       } else if (id === 'hx-map') {
         drawMap(el, rows.filter(function (d) { return d.walk === 1 || run === 'Yatto'; }), run);
-        document.getElementById('hx-mapnote').textContent = run === 'Yatto' ? 'This is a reconstructed route from the waypoints I recorded, not GPS. Position and timing are approximate.' : run === 'Souza' ? 'Souza has no GPS lock, so there is nothing to draw.' : 'Each dot is one outdoor reading, coloured by corrected PM2.5. Readings from the indoor warm-up are left out, because GPS wanders when it cannot see the sky. GPS fixes were lost for stretches of the walk.';
+        document.getElementById('hx-mapnote').textContent = run === 'Yatto' ? 'This is a reconstructed route from the waypoints I recorded, not GPS. Position and timing are approximate.' : run === 'Souza' ? 'Souza has no GPS lock, so there is nothing to draw.' : 'Each dot is one outdoor reading, colored by corrected PM2.5. Readings from the indoor warm-up are left out, because GPS wanders when it cannot see the sky. GPS fixes were lost for stretches of the walk.';
       } else {
         const map = { 'hx-co2': 'co2', 'hx-temp': 'temp', 'hx-rh': 'rh', 'hx-lux': 'lux', 'hx-db': 'db' };
         const key = map[id];

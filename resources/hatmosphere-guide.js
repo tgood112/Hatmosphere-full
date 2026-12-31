@@ -14,9 +14,9 @@
       warn: 'No route was recorded here. The dots are spread along a short line around one known spot, so their order and spacing mean nothing.' }
   ];
   var VARS = [
-    ['PM2.5', 'PM2.5 (fine particles)', 'Fine particles in micrograms per cubic metre, humidity corrected. Colours follow the US air quality scale.'],
-    ['PM1.0', 'PM1.0 (finest particles)', 'Very fine particles. There is no official scale for PM1.0, so the colours reuse the PM2.5 bands.'],
-    ['PM10', 'PM10 (coarse dust)', 'Coarse particles such as road dust, in micrograms per cubic metre.'],
+    ['PM2.5', 'PM2.5 (fine particles)', 'Fine particles in micrograms per cubic meter, humidity corrected. Colors follow the US air quality scale.'],
+    ['PM1.0', 'PM1.0 (finest particles)', 'Very fine particles. There is no official scale for PM1.0, so the colors reuse the PM2.5 bands.'],
+    ['PM10', 'PM10 (coarse dust)', 'Coarse particles such as road dust, in micrograms per cubic meter.'],
     ['CO', 'Carbon monoxide (relative)', 'Compared with a rolling 15 minute baseline. This shows change, not exact amounts, because the gas sensor ran at 3.3 V.'],
     ['NO2', 'Nitrogen dioxide (relative)', 'Compared with a rolling 15 minute baseline. This shows change, not exact amounts.'],
     ['NH3', 'Ammonia (relative)', 'Compared with a rolling 15 minute baseline. This shows change, not exact amounts.'],
@@ -32,7 +32,7 @@
   var EXAMPLES = [
     { id: 'mvan-depot', n: 1, run: 'Mvan', v: 'PM2.5', label: 'Mvan: the depot plume', ring: true,
       win: [['2026-07-04T18:12:47', '2026-07-04T18:15:27']],
-      note: 'The ringed dots are the plume: PM2.5 went from 34 to 495 micrograms per cubic metre in 50 seconds and was back near 40 within about two and a half minutes. The raw reading was about 946, above the sensor's range of about 500, so the size of the peak is uncertain.' },
+      note: 'The ringed dots are the plume: PM2.5 went from 34 to 495 micrograms per cubic meter in 50 seconds and was back near 40 within about two and a half minutes. The raw reading was about 946, above the sensor's range of about 500, so the size of the peak is uncertain.' },
     { id: 'mvan-dusk', n: 2, run: 'Mvan', v: 'PM2.5', label: 'Mvan: the evening build-up',
       note: 'The whole outdoor walk. Click dots to see their times. Readings logged between about 18:15 and 18:45, as the light faded, run about 2.4 times higher than those from 17:46 to 18:00.' },
     { id: 'eggertsville-outside', n: 3, run: 'Eggertsville', v: 'PM2.5', label: 'Eggertsville: stepping outside', ring: true,
@@ -43,10 +43,10 @@
       note: 'The ringed stretch is twenty minutes of the walk, from 13:34 to 13:54. PM2.5 there ran about 1.6 times higher than on the rest of the walk, and the particles were coarser. Switch the reading to PM10 to see the coarse particles, or click dots to compare.' },
     { id: 'tropicana-roadside', n: 5, run: 'Tropicana', v: 'PM2.5', label: 'Tropicana: a spike while standing still', ring: true,
       win: [['2026-07-06T14:14:09', '2026-07-06T14:18:09']],
-      note: 'Ringed: about 70 metres covered in four minutes. PM2.5 jumped from 17 to 160 in 20 seconds, then stayed between about 23 and 63 in repeated pulses. The data cannot say what the source was.' },
+      note: 'Ringed: about 70 meters covered in four minutes. PM2.5 jumped from 17 to 160 in 20 seconds, then stayed between about 23 and 63 in repeated pulses. The data cannot say what the source was.' },
     { id: 'yatto-lane-road', n: 8, run: 'Yatto', v: 'PM2.5', label: 'Yatto: the lane versus the road end', ring: true,
       win: [['2026-06-26T16:28:20', '2026-06-26T16:37:10']],
-      note: 'Positions here are reconstructed, and the two lines are the way out and the way back, drawn side by side. On the way out the lane read about 7 micrograms per cubic metre (green). The ringed stretch, 16:28:20 to 16:37:10, read about 13 (yellow), through the turnaround at the main road and part of the way back.' }
+      note: 'Positions here are reconstructed, and the two lines are the way out and the way back, drawn side by side. On the way out the lane read about 7 micrograms per cubic meter (green). The ringed stretch, 16:28:20 to 16:37:10, read about 13 (yellow), through the turnaround at the main road and part of the way back.' }
   ];
 
   var small = window.innerWidth < 700;

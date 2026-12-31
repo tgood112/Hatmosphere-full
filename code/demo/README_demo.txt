@@ -9,7 +9,7 @@ What it does
       expressed as a percent change against a rolling 15-minute baseline.
       No absolute ppm is claimed (the sensor ran at 3.3 V instead of 5 V).
   The hat warms up indoors before each walk, so the summary and chart separate
-  that warm-up (grey) from the outdoor walk. For the Mvan run the walk starts
+  that warm-up (gray) from the outdoor walk. For the Mvan run the walk starts
   41 minutes in, when the light sensor jumps as the hat goes outside.
   It also checks its own output against the analysis file used in the map.
 

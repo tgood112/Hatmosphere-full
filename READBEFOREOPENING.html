@@ -31,10 +31,10 @@ th{border-bottom:1.5px solid #888;font-weight:bold}
 <hr>
 
 <h2>1. Location data</h2>
-<p>Mvan, Tropicana, SIL and Eggertsville have real GPS. Yatto and Souza do not, and their positions are <b>estimated</b>. Both are labelled as such in the layer list.</p>
+<p>Mvan, Tropicana, SIL and Eggertsville have real GPS. Yatto and Souza do not, and their positions are <b>estimated</b>. Both are labeled as such in the layer list.</p>
 <p class="i"><b>Yatto.</b> A permission bug locked the serial port, so no coordinates were logged. I rebuilt the track from eight surveyed waypoints, timed against a sharp particulate jump at the main road and two photographs from the far end. The path is a known street, walked out and back; where a given point sits along it is interpolated.</p>
-<p class="i"><b>Souza.</b> No route information exists. Points are spread along an arbitrary 30 m line centred on one known coordinate so they do not stack. Position and order within that line mean nothing.</p>
-<p>GPS altitude should not be trusted on any run. One fix read 572 m among neighbours near 700 m.</p>
+<p class="i"><b>Souza.</b> No route information exists. Points are spread along an arbitrary 30 m line centered on one known coordinate so they do not stack. Position and order within that line mean nothing.</p>
+<p>GPS altitude should not be trusted on any run. One fix read 572 m among neighbors near 700 m.</p>
 
 <h2>2. Gas sensor</h2>
 <p>The MICS-6814 was run at 3.3 V instead of its rated 5 V, without its designed load-resistor network. No absolute ppm value can be derived, and the readings drift upward: raw CO rose three to twelve times over every run and never fell. A 30-minute preheat was not enough; one two-hour walk was still climbing at 117 minutes. Mvan, Tropicana, SIL and Eggertsville were preheated. <b>Yatto and Souza were not</b>, so their gas readings are low confidence.</p>
@@ -45,16 +45,16 @@ th{border-bottom:1.5px solid #888;font-weight:bold}
 
 <h2>4. Corrections</h2>
 <p>Full detail is in the accompanying methods document. In brief:</p>
-<p class="i"><b>Particulates.</b> The PMS5003 over-reads in humid air (Cameroon ran 73 to 89% humidity), so I applied the EPA/Barkjohn humidity correction using the on-board humidity readings. The sensor saturates near 500 &micro;g/m<sup>3</sup>; higher values are flagged "saturated, magnitude uncertain". PM1.0 has no regulatory standard, so it uses the PM2.5 colour scale and says so on its label.</p>
-<p class="i"><b>Gases.</b> Values are percent deviation from a rolling fifteen-minute trailing baseline, which removes the drift and makes runs comparable. It is good at catching transitions such as a plume, a roadside or a doorway. Its limit is that it sees change, not level: inside a persistent source the baseline catches up within about fifteen minutes and the reading returns toward zero. In one run ammonia fell from +26% to -7% while the raw value kept climbing, because I had entered a market street that stayed elevated. A calm middle stretch therefore does not mean clean air. <b>Read the edges of a coloured stretch, not only its interior.</b></p>
+<p class="i"><b>Particulates.</b> The PMS5003 over-reads in humid air (Cameroon ran 73 to 89% humidity), so I applied the EPA/Barkjohn humidity correction using the on-board humidity readings. The sensor saturates near 500 &micro;g/m<sup>3</sup>; higher values are flagged "saturated, magnitude uncertain". PM1.0 has no regulatory standard, so it uses the PM2.5 color scale and says so on its label.</p>
+<p class="i"><b>Gases.</b> Values are percent deviation from a rolling fifteen-minute trailing baseline, which removes the drift and makes runs comparable. It is good at catching transitions such as a plume, a roadside or a doorway. Its limit is that it sees change, not level: inside a persistent source the baseline catches up within about fifteen minutes and the reading returns toward zero. In one run ammonia fell from +26% to -7% while the raw value kept climbing, because I had entered a market street that stayed elevated. A calm middle stretch therefore does not mean clean air. <b>Read the edges of a colored stretch, not only its interior.</b></p>
 <p>Nothing was deleted. Questionable readings are flagged, not removed.</p>
 
 <h2>5. Photos and privacy</h2>
 <p>Distinguishable faces are blotted out, except mine and Dr. Nelson's, both included with our knowledge and consent. I deleted photos from the opening minutes of some runs, when the timer-driven camera was only capturing the room the rig was warming up in. Those points show a broken image. No photographs from the walks themselves are missing.</p>
 
-<h2>6. Runs and path colours</h2>
+<h2>6. Runs and path colors</h2>
 <table>
-<tr><th></th><th>Run</th><th>Colour</th><th>Hex</th><th>Location</th><th>Position data</th></tr>
+<tr><th></th><th>Run</th><th>Color</th><th>Hex</th><th>Location</th><th>Position data</th></tr>
 <tr><td style="background:#08306B;width:26px"></td><td><b>Mvan</b></td><td>Navy</td><td>#08306B</td><td>Cameroon</td><td>GPS</td></tr>
 <tr><td style="background:#00B4D8;width:26px"></td><td><b>Tropicana</b></td><td>Bright cyan</td><td>#00B4D8</td><td>Cameroon</td><td>GPS</td></tr>
 <tr><td style="background:#E5006D;width:26px"></td><td><b>SIL</b></td><td>Hot pink</td><td>#E5006D</td><td>Cameroon</td><td>GPS</td></tr>
@@ -62,7 +62,7 @@ th{border-bottom:1.5px solid #888;font-weight:bold}
 <tr><td style="background:#7B2FBE;width:26px"></td><td><b>Yatto</b></td><td>Violet</td><td>#7B2FBE</td><td>Cameroon</td><td>Estimated track</td></tr>
 <tr><td style="background:#333333;width:26px"></td><td><b>Souza</b></td><td>Charcoal</td><td>#333333</td><td>Cameroon</td><td>Estimated position</td></tr>
 </table>
-<p>Point colours use a separate scale. Particulate layers use the standard EPA air quality colours (green through maroon), with <b>white for readings that saturated the sensor</b>. Gas layers use a diverging scale: blue below the local baseline, near white at it, red above.</p>
+<p>Point colors use a separate scale. Particulate layers use the standard EPA air quality colors (green through maroon), with <b>white for readings that saturated the sensor</b>. Gas layers use a diverging scale: blue below the local baseline, near white at it, red above.</p>
 
 <hr>
 <p><b>Please review the GUIDEMAP below before opening the map.</b></p>

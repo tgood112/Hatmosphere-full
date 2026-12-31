@@ -1850,7 +1850,7 @@ ax.set_title(&quot;Yatto reconstructed track: smoothed, offset, P3-P4 bulge&quot
 plt.tight_layout()
 plt.savefig(PREVIEW_PNG, dpi=130)
 print(f&quot;Preview saved to {PREVIEW_PNG}&quot;)
-</pre><h2>place_souza.py</h2><p class=m>Souza also had no fix and only one known coordinate, so this does not reconstruct a route. It spreads the points along a 30 metre line around that coordinate so they can be told apart on the map, and labels them as not real movement. <a href='place_souza.py'>raw file</a></p><pre>#!/usr/bin/env python3
+</pre><h2>place_souza.py</h2><p class=m>Souza also had no fix and only one known coordinate, so this does not reconstruct a route. It spreads the points along a 30 meter line around that coordinate so they can be told apart on the map, and labels them as not real movement. <a href='place_souza.py'>raw file</a></p><pre>#!/usr/bin/env python3
 &quot;&quot;&quot;
 Souza point placement -- deliberately NOT a reconstruction.
 
@@ -1989,7 +1989,7 @@ print(f&quot;  median raw            {med(walk(raw25)):7.1f}&quot;)
 print(f&quot;  median corrected      {med(walk(cor25)):7.1f}   (corrected = 0.524*raw - 0.0862*RH + 5.75)&quot;)
 print(f&quot;  median humidity       {med(walk(rh)):7.1f} %  &lt;- high humidity makes the sensor over-read&quot;)
 print(f&quot;  rows flagged saturated (raw &gt; 500): {sum(1 for p in walk(pm) if p[4] and &#x27;SATURATED&#x27; in p[4])}&quot;)
-print(&quot;\nGAS (MiCS-6814, raw ADC counts; no absolute ppm is claimed; the sensor also drifts upward during the indoor warm-up, shown in grey on the chart)&quot;)
+print(&quot;\nGAS (MiCS-6814, raw ADC counts; no absolute ppm is claimed; the sensor also drifts upward during the indoor warm-up, shown in gray on the chart)&quot;)
 for label, (raw, rel) in gas.items():
     a, b = head_tail(walk(raw))
     ra, rb = head_tail(walk(rel))
